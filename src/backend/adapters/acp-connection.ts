@@ -16,7 +16,7 @@ export class AcpConnection extends JsonLineRpc {
     return super.request(method,params,timeout);
   }
   async initialize(timeout=60000){
-    const result=await this.request('initialize',{protocolVersion:1,clientCapabilities:{fs:{readTextFile:false,writeTextFile:false},terminal:false,session:{configOptions:{boolean:true}}},clientInfo:{name:'HiveLab 合屋',version:'0.1.0'}},timeout);
+    const result=await this.request('initialize',{protocolVersion:1,clientCapabilities:{fs:{readTextFile:false,writeTextFile:false},terminal:false,session:{configOptions:{boolean:true}}},clientInfo:{name:'HiveLab 合屋',version:'0.2.0'}},timeout);
     if(result?.protocolVersion!==1)throw new Error(`${this.name} ACP 协议版本不匹配：${result?.protocolVersion??'未知'}，当前支持 1。`);
     observeProtocol(String(result.protocolVersion));return result;
   }

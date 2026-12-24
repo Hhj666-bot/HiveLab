@@ -6,7 +6,7 @@
 
 HiveLab 合屋是一个运行在自己电脑上的多成员 AI 桌面工作台。每位“成员”背后都是一个真实的官方程序（Claude Code、Codex、DeepSeek Harness、Antigravity、Kimi Code CLI 等），用你自己的账号或密钥登录。HiveLab 负责把它们组织起来，并把它们说了什么、做了什么、改了哪些文件摆在你面前。
 
-> 当前版本：0.1.0 · 平台：Windows 10 / 11 x64 · 技术栈：Electron + React + SQLite · 界面语言：中文 / English
+> 当前版本：0.2.0 · 平台：Windows 10 / 11 x64 · 技术栈：Electron + React + SQLite · 界面语言：中文 / English
 
 **近期更新**　[合作与子代理](#子代理) · [右侧工具栏](#右侧工具栏) · [模型自动刷新](#连接模型与版本) · [壁纸同步](#页面背景与动态壁纸) · [完整更新记录](CHANGELOG.md)
 
@@ -70,6 +70,15 @@ HiveLab 合屋是一个运行在自己电脑上的多成员 AI 桌面工作台�
 ---
 
 ## 快速开始
+
+### Windows 下载
+
+在 [v0.2.0 发布页](https://github.com/Hhj666-bot/HiveLab/releases/tag/v0.2.0) 选择一种启动方式。
+
+- [安装版](https://github.com/Hhj666-bot/HiveLab/releases/download/v0.2.0/HiveLab-Setup-0.2.0.exe) 可选择安装目录并创建快捷方式。
+- [便携版](https://github.com/Hhj666-bot/HiveLab/releases/download/v0.2.0/HiveLab-0.2.0-Windows.exe) 无需安装，默认仍将资料保存在用户目录。
+
+更新前请从系统托盘完全退出 HiveLab。两个程序均未签名，Windows 可能提示未知发布者。可用 PowerShell 的 `Get-FileHash` 命令与发布页的 `SHA256SUMS.txt` 核对文件。
 
 ### 运行环境
 

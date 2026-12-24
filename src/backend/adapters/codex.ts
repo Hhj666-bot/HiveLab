@@ -76,7 +76,7 @@ export function requireCodexSubscription(accountResult: unknown, configResult: u
 }
 
 async function initialize(rpc: JsonLineRpc): Promise<void> {
-  await rpc.request('initialize', { clientInfo: { name: 'hivelab', title: 'HiveLab 合屋', version: '0.1.0' }, capabilities: { experimentalApi: true } });
+  await rpc.request('initialize', { clientInfo: { name: 'hivelab', title: 'HiveLab 合屋', version: '0.2.0' }, capabilities: { experimentalApi: true } });
   rpc.notify('initialized');
 }
 export function appServerArguments(env: NodeJS.ProcessEnv, useSandbox=true,reviewer:'user'|'auto_review'='user'): string[] {

@@ -41,7 +41,7 @@ lines.on('line', (line: string) => {
   let message: any;
   try { message = JSON.parse(line); } catch { return; }
   if (message.id === undefined) return;
-  if (message.method === 'initialize') respond(message.id, { protocolVersion: message.params?.protocolVersion ?? '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'hivelab-permissions', version: '0.1.0' } });
+  if (message.method === 'initialize') respond(message.id, { protocolVersion: message.params?.protocolVersion ?? '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'hivelab-permissions', version: '0.2.0' } });
   else if (message.method === 'ping') respond(message.id, {});
   else if (message.method === 'tools/list') respond(message.id, { tools: [permissionTool, questionTool] });
   else if (message.method === 'tools/call' && ['permission_prompt', 'ask_user'].includes(message.params?.name)) {

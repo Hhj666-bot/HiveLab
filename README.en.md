@@ -6,7 +6,7 @@
 
 HiveLab is a desktop workbench for a team of AI "members", running on your own computer. Every member is backed by a real official program (Claude Code, Codex, DeepSeek Harness, Antigravity, Kimi Code CLI and others) that you sign in to with your own account or key. HiveLab organises them and shows you what they said, what they did and which files they changed.
 
-> Version 0.1.0 · Windows 10 / 11 x64 · Electron + React + SQLite · Interface languages: 中文 / English
+> Version 0.2.0 · Windows 10 / 11 x64 · Electron + React + SQLite · Interface languages: 中文 / English
 
 **New in the source build** · [Cross-executor collaboration and subagents](#collaborate) · [Tool sidebar and model refresh](#what-is-inside) · [Changelog](CHANGELOG.md)
 
@@ -26,6 +26,8 @@ HiveLab is a desktop workbench for a team of AI "members", running on your own c
 - **Extensible.** Native plugins, Skills, an MCP tool bridge, and any program that speaks ACP.
 
 ## Quick start
+
+Download the [Windows x64 installer](https://github.com/Hhj666-bot/HiveLab/releases/download/v0.2.0/HiveLab-Setup-0.2.0.exe) or the [portable executable](https://github.com/Hhj666-bot/HiveLab/releases/download/v0.2.0/HiveLab-0.2.0-Windows.exe). Both use the same default user data directory. Exit HiveLab from the system tray before updating. The files are unsigned. Compare the SHA-256 hashes with `SHA256SUMS.txt` on the [release page](https://github.com/Hhj666-bot/HiveLab/releases/tag/v0.2.0).
 
 Requirements: Windows 10 / 11 x64, and for running from source Git and Node.js 26 (npm 12 needs `^22.22.2`, `^24.15.0` or `>=26.0.0`).
 
