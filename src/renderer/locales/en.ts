@@ -17,8 +17,10 @@ import settings from './en/settings';
 import settings2 from './en/settings-2';
 import shared from './en/shared';
 import data from './en/data';
+import tools from './en/tools';
+import collab from './en/collab';
 
 export const EN_MESSAGES: Readonly<Record<string, string>> = {
   ...shared, ...data, ...app, ...desk, ...executors, ...executors2, ...extensions,
-  ...project, ...project2, ...room, ...room2, ...roundtable, ...settings, ...settings2,
+  ...project, ...project2, ...room, ...room2, ...roundtable, ...settings, ...settings2, ...tools, ...collab,
 };

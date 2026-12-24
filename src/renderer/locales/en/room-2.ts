@@ -111,6 +111,7 @@ export default {
 "压缩上下文": "Compact context",
 "导出聊天室": "Export chat room",
 "删除归档话题": "Delete archived topic",
+"删除话题「{0}」": "Delete topic “{0}”",
 "清空当前话题": "Clear current topic",
 "有 {0} 条可以记住的事": "{0} {0|thing|things} to remember",
 "当前话题不再带着之前话题的摘要": "This topic no longer carries the earlier topic's summary",

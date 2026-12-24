@@ -17,8 +17,8 @@ async function trip(action,surface){
    if(!done)requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);
-  if(action==='preview-open')document.querySelector('[aria-label="打开文件预览"]').click();
-  else if(action==='preview-close')document.querySelector('[aria-label="收起预览侧栏"]').click();
+  if(action==='preview-open')document.querySelector('[aria-label="打开工具栏"]').click();
+  else if(action==='preview-close')document.querySelector('[aria-label="隐藏工具栏"]').click();
   else if(action.startsWith('sidebar'))window.fixtureSidebar(action.endsWith('open')?'expanded':'icons');
   else window.fixtureTerminal(action.endsWith('open'));
   await new Promise(resolve=>setTimeout(resolve,1400));done=true;
@@ -34,7 +34,7 @@ try{
  await expect(page.locator('.flow-dock')).toHaveAttribute('data-liquid-surface','');
  await trip('sidebar-open','.flow-dock');await trip('sidebar-close','.flow-dock');
  await trip('preview-open','.flow-dock');await trip('preview-close','.flow-dock');
- await trip('terminal-open','.board');await trip('terminal-close','.board');
+ // The terminal is a tab of the tool sidebar now; the bottom drawer it had is gone.
  await page.screenshot({path:'tests/ui/results/project-motion-final.png'});
  await page.setViewportSize({width:1200,height:1000});
  await page.evaluate(()=>window.fixtureDesk(true));
@@ -42,7 +42,7 @@ try{
  await trip('sidebar-open','.sidebar');await trip('sidebar-close','.sidebar');
  // The input follows the drawer even when a short message does not change width.
  await trip('preview-open','.composer');
- await trip('terminal-open','.file-preview-panel');await trip('terminal-close','.file-preview-panel');
+ // The terminal is a tab of the tool sidebar now; the bottom drawer it had is gone.
  await trip('preview-close','.composer');
  assert.deepEqual(errors,[]);
  await mkdir('tests/ui/results',{recursive:true});await writeFile('tests/ui/results/project-motion-metrics.json',JSON.stringify(results,null,2));

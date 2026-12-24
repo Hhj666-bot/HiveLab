@@ -34,7 +34,7 @@ export interface AppState {
   settingsTab: SettingsTab;
   settingsEditing: string | null;
   settingsFocus: string | null;
-  view: 'work' | 'room' | 'project' | 'desk' | 'reports' | 'roundtable';
+  view: 'work' | 'room' | 'project' | 'desk' | 'reports' | 'roundtable' | 'collab';
   deskMemberId: string;
   reportMemberId: string;
   reportRosterState: {projectId:string;members:MemberReportPage['members']};

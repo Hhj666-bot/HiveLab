@@ -10,7 +10,7 @@ try{
  await page.exposeFunction('fixtureContrastFrame',async()=>({dataUrl:'data:image/png;base64,'+(await page.screenshot()).toString('base64')}));
  await page.addInitScript(text=>{window.previewMarkdown=text;localStorage.setItem('hivelab.appearance.adaptive-text','true');document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.theme='dark';},{once:true});},markdown);
  await page.goto(server.resolvedUrls.local[0]+'tests/ui/room-preview-fixture.html?sidebar&glass');await page.locator('.generated-file').filter({hasText:'测试说明.md'}).click();
- const panel=page.getByRole('complementary',{name:'文件预览侧栏',exact:true});await expect(panel.getByRole('heading',{name:'图片输出链路：现状、加速方案与验证记录',exact:true})).toBeVisible();
+ const panel=page.getByRole('complementary',{name:'工具栏',exact:true});await expect(panel.getByRole('heading',{name:'图片输出链路：现状、加速方案与验证记录',exact:true})).toBeVisible();
  const code=panel.locator('.preview-markdown .md-code').first(),quote=panel.locator('blockquote').first(),table=panel.locator('.preview-markdown table').first();
  async function alpha(locator){return locator.evaluate(n=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const c=canvas.getContext('2d');c.fillStyle=getComputedStyle(n).backgroundColor;c.fillRect(0,0,1,1);return c.getImageData(0,0,1,1).data[3]/255;});}
  for(const surface of [code,quote,table]){await expect(surface).toHaveAttribute('data-liquid-surface','');assert.ok(Math.abs(await alpha(surface)-.6)<.01,'reading details use preview opacity');assert.match(await surface.evaluate(n=>getComputedStyle(n).backdropFilter),/blur\(1\.25px\)/);}

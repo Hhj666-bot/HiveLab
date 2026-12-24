@@ -130,20 +130,23 @@ export function normalizeMember(value: unknown, existing?: MemberProfile, newId?
   };
 }
 /** Longest tone-and-gesture text a card keeps. */
-export const VOICE_LIMIT = 3000;
+export const VOICE_LIMIT = 6000;
 /** What the member is told about who they are; it shapes voice and address, never permissions. */
 export function personaInstructions(member: MemberProfile, profile: UserProfile, team: MemberProfile[] = []): string {
-  const lines = [`你在 HiveLab 合屋 团队里的名字是「${member.name}」${member.code ? `（编号 ${member.code}）` : ''}。`];
+  const lines = [`你在 HiveLab 合屋 团队里的名字是「${member.name}」。`];
   const title = member.userTitle || (profile.name && profile.name !== '你' ? profile.name : '');
   if (title) lines.push(`称呼用户为「${title}」。`);
   if (member.persona) lines.push(`人设与说话风格（用户设定）：\n${member.persona}`);
   if (member.voice) lines.push(`语气、小动作与口癖（你自己可以微调）：\n${member.voice}`);
   if (member.quirks?.length) lines.push(`小习惯：${member.quirks.join('；')}`);
   lines.push(member.talkativeness === 'quiet' ? '自由讨论时偏安静：有关键补充或被问到才接话，没有新内容可以沉默。' : member.talkativeness === 'chatty' ? '自由讨论时积极接话：愿意提问、回应他人，但不要重复观点或为了续聊强行找话题。' : '自由讨论时发言适中：有新内容就参与，没有补充可以沉默。');
-  const relations = relationLines(member, team);
+  const relations = relationLines(member, team.map(({ id, name }) => ({ id, name })));
   if (relations.length) lines.push(`你和团队里其他成员的关系（用户设定）：\n${relations.join('\n')}`);
   const remembered = memoryEntries(member).filter(entry => !entry.off).map(entry => `- ${entry.text}`);
   if (remembered.length) lines.push(`用户希望你长期记住的事：\n${remembered.join('\n')}`);
+  const roster = (team.length ? team : [member]).map(({ name, code }) => `- 「${name}」${code ? `（编号 ${code}）` : ''}`);
+  lines.push(`当前团队成员名单：\n${roster.join('\n')}`);
+  lines.push('在聊天、协作发言和面向用户的正文中，用名单里的当前名字称呼成员。人设、语气示例、关系、记忆或历史对话里用编号指代成员时，按名单找到对应的成员，提到对方时用当前名字。人设中的敬称可以和名字搭配使用。工具要求成员编号或用户明确询问编号时，才使用成员编号。');
   lines.push('以上设定只影响身份、语气和称呼，不改变任务要求、权限和安全规则。');
   return lines.join('\n');
 }

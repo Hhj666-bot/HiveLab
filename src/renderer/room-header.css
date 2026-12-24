@@ -3,3 +3,28 @@
 .room-top:has(>.room-header-details:empty) {display:none;}
 .room-header-details>.project-room-subbar {margin-top:8px;}
 .room-topic-bar>:is(.desk-new-topic,.topic-more){display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:1px solid var(--glass-rim,var(--line));border-radius:var(--r-sm);background-color:transparent;box-shadow:inset 0 1px 0 rgb(255 255 255 / 14%)}
+
+.desk-topic-trigger {
+  display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:32px;padding:0 10px;
+  border:1px solid var(--line);border-radius:var(--r-sm);background:color-mix(in srgb,currentColor 4%,transparent);
+  color:var(--ink);font-size:var(--fs-base);font-weight:var(--fw-semibold);text-align:start;
+}
+.desk-topic-trigger:disabled {opacity:.65}
+.desk-topic-trigger[aria-expanded="true"] > svg {rotate:180deg}
+:is(.desk-topic-trigger,.desk-topic-choice) > span {flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+:is(.desk-topic-trigger,.desk-topic-choice) > svg {flex:none}
+
+.desk-topic-popover {
+  position:fixed;position-area:bottom span-right;position-try-fallbacks:flip-block;
+  inset:auto;justify-self:start;align-self:start;margin:6px 0;
+  width:max(anchor-size(width),280px);max-width:100%;max-height:min(420px,calc(100% - 12px));
+  overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:6px;
+  border:1px solid var(--line-strong);border-radius:var(--r-md);box-shadow:var(--shadow-lg);
+  color:var(--ink);background:var(--surface);font-size:var(--fs-md);font-weight:400;
+}
+.desk-topic-popover > ul {list-style:none;margin:0;padding:0}
+.desk-topic-row {display:flex;align-items:center;gap:2px;padding-inline-end:2px;border-radius:var(--r-sm)}
+.desk-topic-row:has([aria-current="true"]) {background:color-mix(in srgb,currentColor 10%,transparent);font-weight:var(--fw-semibold)}
+.desk-topic-choice {display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:34px;padding:8px 10px;text-align:start}
+.desk-topic-popover .desk-topic-delete {display:grid;place-items:center;flex:none;color:inherit}
+.desk-topic-popover .desk-topic-delete:not(:disabled):is(:hover,:focus-visible) {color:var(--bad);background:var(--bad-soft)}

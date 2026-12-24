@@ -289,7 +289,8 @@ export class RunContext {
       ctx.freshInput = (canRemember) => rebuildInput(canRemember);
       ctx.refreshInput = () => rebuildInput(true, true);
     }
-    ctx.operationTools=()=>this.host.agentTools.sharedTools(ctx.run.provider);
+    // The same tool list the bridge serves: shared tools, plus the subagent tools where this turn may send them.
+    ctx.operationTools=()=>this.host.agentTools.toolsFor(ctx.session.id);
     ctx.callOperation=(name,args,signal)=>{
       const active=this.host.active.get(ctx.run.id);if(active?.ctx!==ctx||active.stopping||signal?.aborted)return Promise.reject(Error('当前任务已结束或已取消'));
       return this.host.agentTools.controlTool(ctx.session.id,name,args,signal);

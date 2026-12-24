@@ -4,7 +4,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {Engine} from '../src/backend/engine';
 import {parsePersonaFile,renderPersonaFile} from '../src/shared/persona-file';
-import {personaInstructions} from '../src/shared/defaults';
+import {normalizeMember,personaInstructions,VOICE_LIMIT} from '../src/shared/defaults';
 import type {MemberProfile} from '../src/shared/types';
 
 const cards:MemberProfile[]=[
@@ -25,11 +25,28 @@ test('persona file round-trips every field and writes relations by code',()=>{
   assert.equal(second.id,'02');assert.equal(second.fields.persona,'');assert.equal(second.fields.voice,'');assert.deepEqual(second.fields.quirks,[]);
 });
 
-test('member instructions carry the code, voice, habits and code-led relations',()=>{
-  const text=personaInstructions(cards[0],{name:'你'} as any,cards);
-  assert.match(text,/「小雪」（编号 01）/);assert.match(text,/语气、小动作与口癖（你自己可以微调）：\n中文：轻声。\nEnglish: soft\./);
-  assert.match(text,/小习惯：转笔/);assert.match(text,/- 02（阿木）：老同事/);
-  assert.doesNotMatch(personaInstructions(cards[1],{name:'你'} as any,cards),/语气、小动作|小习惯/);
+test('a bilingual voice over 3000 characters is kept whole; only text past the limit is cut',()=>{
+  const long='声'.repeat(3400),over='声'.repeat(VOICE_LIMIT+1);
+  assert.equal(normalizeMember({...cards[0],voice:long},cards[0]).voice,long);
+  assert.equal(normalizeMember({...cards[0],voice:over},cards[0]).voice?.length,VOICE_LIMIT);
+});
+
+test('member instructions use current names even when persona examples use codes',()=>{
+  const member={...cards[0],voice:'中文：轻声向 02 大小姐问好。\nEnglish: soft.'};
+  const renamed={...cards[1],name:'木槿'};
+  const memberWithoutCode: MemberProfile={id:'c',executor:'codex',name:'白鹭'};
+  const team=[member,renamed,memberWithoutCode];
+  const text=personaInstructions(member,{name:'你'},team);
+  assert.match(text,/团队里的名字是「小雪」。/);
+  assert.match(text,/语气、小动作与口癖（你自己可以微调）：\n中文：轻声向 02 大小姐问好。\nEnglish: soft\./);
+  assert.match(text,/小习惯：转笔/);
+  assert.match(text,/^- 木槿：老同事$/m);
+  assert.doesNotMatch(text,/阿木|^- 02/m);
+  assert.match(text,/当前团队成员名单：\n- 「小雪」（编号 01）\n- 「木槿」（编号 02）\n- 「白鹭」\n/);
+  assert.match(text,/语气示例、关系、记忆或历史对话里用编号指代成员时，按名单找到对应的成员，提到对方时用当前名字/);
+  const withoutRelations=personaInstructions(renamed,{name:'你'},team);
+  assert.match(withoutRelations,/- 「小雪」（编号 01）/);
+  assert.doesNotMatch(withoutRelations,/语气、小动作|小习惯|其他成员的关系/);
 });
 
 test('outside edits reach the card, relations follow codes through a rename, older name-only files still read',async()=>{

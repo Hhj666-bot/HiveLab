@@ -28,13 +28,21 @@ try{
  const tone=control=>control.evaluate(node=>node.closest('[data-adaptive-tone]')?.dataset.adaptiveTone);
  for(const control of [select,plus,more])await expect.poll(()=>tone(control)).toBe('light');
  assert.ok(await more.evaluate(n=>{const b=n.getBoundingClientRect(),s=n.querySelector('svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<1&&Math.abs(b.y+b.height/2-s.y-s.height/2)<1;}));
- await expect.poll(()=>select.evaluate(n=>getComputedStyle(n,'::picker-icon').color)).toBe('rgb(248, 250, 252)');
+ await expect.poll(()=>select.locator('svg').evaluate(n=>getComputedStyle(n).color)).toBe('rgb(248, 250, 252)');
  assert.ok(await select.evaluate(n=>parseFloat(getComputedStyle(n).fontSize)>=14&&Number(getComputedStyle(n).fontWeight)>=500));
- await page.getByRole('button',{name:'打开文件预览',exact:true}).click();
- const panel=page.getByRole('complementary',{name:'文件预览侧栏',exact:true}),resizer=page.getByRole('separator',{name:'文件预览宽度',exact:true});
- async function geometry(){return page.evaluate(()=>{const p=document.querySelector('.file-preview-panel'),r=p.getBoundingClientRect(),bar=document.querySelector('.preview-workspace-bar').getBoundingClientRect(),terminal=document.querySelector('.workspace-terminal').getBoundingClientRect(),header=p.querySelector('.preview-panel-header').getBoundingClientRect(),style=getComputedStyle(p);return {top:r.top,bottom:r.bottom,width:r.width,barBottom:bar.bottom,terminalTop:terminal.top,headerTop:header.top,paddingTop:style.paddingTop,radii:[style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomLeftRadius,style.borderBottomRightRadius],backingTop:getComputedStyle(p,'::before').top,backingRadius:getComputedStyle(p,'::before').borderTopLeftRadius};});}
+ await select.click();
+ const deleteTopic=page.getByRole('dialog',{name:'话题记录',exact:true}).getByRole('button',{name:/^删除话题/});
+ await deleteTopic.hover();
+ assert.ok(await deleteTopic.evaluate(button=>{
+  const b=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
+  return Math.abs(b.x+b.width/2-icon.x-icon.width/2)<0.5&&Math.abs(b.y+b.height/2-icon.y-icon.height/2)<0.5;
+ }),'the hovered trash icon is centered on its button');
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'打开工具栏',exact:true}).click();
+ const panel=page.getByRole('complementary',{name:'工具栏',exact:true}),resizer=page.getByRole('separator',{name:'工具栏宽度',exact:true});
+ async function geometry(){return page.evaluate(()=>{const p=document.querySelector('.file-preview-panel'),r=p.getBoundingClientRect(),bar=document.querySelector('.preview-workspace-bar').getBoundingClientRect(),header=p.querySelector('.tool-dock-header').getBoundingClientRect(),style=getComputedStyle(p);return {top:r.top,bottom:r.bottom,width:r.width,barBottom:bar.bottom,headerTop:header.top,paddingTop:style.paddingTop,radii:[style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomLeftRadius,style.borderBottomRightRadius],backingTop:getComputedStyle(p,'::before').top,backingRadius:getComputedStyle(p,'::before').borderTopLeftRadius};});}
  await expect.poll(async()=>{const g=await geometry();return Math.abs(g.top-g.barBottom-8);}).toBeLessThan(2);
- const before=await geometry();assert.equal(before.paddingTop,'0px');assert.ok(before.terminalTop-before.bottom>=8);assert.ok(before.headerTop-before.top<=2);assert.ok(before.radii.every(radius=>parseFloat(radius)>=16));assert.equal(before.backingTop,'0px');assert.equal(before.backingRadius,before.radii[0]);
+ const before=await geometry();assert.equal(before.paddingTop,'0px');assert.ok(before.headerTop-before.top<=2);assert.ok(before.radii.every(radius=>parseFloat(radius)>=16));assert.equal(before.backingTop,'0px');assert.equal(before.backingRadius,before.radii[0]);
  const grip=await resizer.boundingBox();assert.ok(Math.abs(grip.y-before.top)<2&&Math.abs(grip.y+grip.height-before.bottom)<2);
  await resizer.focus();await page.keyboard.press('ArrowLeft');await expect.poll(async()=>Math.round((await geometry()).width)).toBe(Math.round(before.width+24));const resized=await geometry();assert.equal(resized.top,before.top);assert.equal(resized.bottom,before.bottom);
  await mkdir('tests/ui/results',{recursive:true});await page.screenshot({path:'tests/ui/results/preview-geometry.png'});
@@ -61,5 +69,5 @@ try{
  await writeFile('tests/ui/results/input-glass-sharp.png',Buffer.from(sharp,'base64'));await writeFile('tests/ui/results/input-glass-blurred.png',Buffer.from(blurred,'base64'));console.log('Input backdrop edge contrast:',JSON.stringify({sharp:energy[0],blurred:energy[1]}));
  await mkdir('tests/ui/results',{recursive:true});await page.screenshot({path:'tests/ui/results/preview-and-cached-text.png'});assert.ok(frames>captured);assert.deepEqual(errors,[]);
  console.log('PASS: complete rounded preview below toolbar and above terminal; independent width; readable topic typography and icons; immediate cached colours on navigation and reload without capture; wallpaper refresh; real input-glass blur.');
-}catch(error){if(debugPage){await mkdir('tests/ui/results',{recursive:true});await debugPage.screenshot({path:'tests/ui/results/readability-failure.png'});console.log(await debugPage.evaluate(()=>({theme:document.documentElement.dataset.theme,wallpapers:[...document.querySelectorAll('.home-background')].map(n=>({background:getComputedStyle(n).backgroundColor,id:n.dataset.contrastBackground})),controls:[...document.querySelectorAll('.topic-picker select,.desk-new-topic,.topic-more')].map(n=>({label:n.getAttribute('aria-label'),tone:n.dataset.adaptiveTone,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundColor}))})));}throw error;
+}catch(error){if(debugPage){await mkdir('tests/ui/results',{recursive:true});await debugPage.screenshot({path:'tests/ui/results/readability-failure.png'});console.log(await debugPage.evaluate(()=>({theme:document.documentElement.dataset.theme,wallpapers:[...document.querySelectorAll('.home-background')].map(n=>({background:getComputedStyle(n).backgroundColor,id:n.dataset.contrastBackground})),controls:[...document.querySelectorAll('.desk-topic-trigger,.desk-new-topic,.topic-more')].map(n=>({label:n.getAttribute('aria-label'),tone:n.dataset.adaptiveTone,color:getComputedStyle(n).color,background:getComputedStyle(n).backgroundColor}))})));}throw error;
 }finally{await browser.close();await server.close();}

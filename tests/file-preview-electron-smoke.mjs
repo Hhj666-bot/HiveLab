@@ -23,12 +23,12 @@ try{
  await expect.poll(()=>page.evaluate(()=>window.hivelab.invoke('snapshot').then(s=>s.backendReady).catch(()=>false)),{timeout:25000}).toBe(true);
  await expect(page.locator('#root')).not.toHaveClass(/startup-(stage|entering)/,{timeout:30000});
  await page.getByRole('button',{name:'茶歇室',exact:true}).click();
- const panel=page.getByRole('complementary',{name:'文件预览侧栏'});
+ const panel=page.getByRole('complementary',{name:'工具栏'});
  await page.locator('.page-turn-live .attachment-file-preview').filter({hasText:'预览说明.md'}).click();await expect(panel.getByRole('heading',{name:'桌面预览验证'})).toBeVisible();await expect(panel.getByRole('table')).toBeVisible();
  await page.locator('.page-turn-live .attachment-file-preview').filter({hasText:'预览报告.docx'}).click();await expect(panel.locator('.word-layout-preview table')).toBeVisible();await expect.poll(()=>panel.locator('.word-layout-preview img').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
  await page.locator('.page-turn-live .attachment-file-preview').filter({hasText:'预览代码.ts'}).click();await expect(panel.locator('.hljs-keyword').first()).toBeVisible();await expect(panel.locator('.hljs-string').first()).toBeVisible();
  await page.getByRole('button',{name:'预览图片.png',exact:true}).click();await expect.poll(()=>panel.locator('.panel-image-preview img').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
- await expect(panel.getByRole('tab')).toHaveCount(4);
+ await expect(panel.locator('.preview-tabs [role=tab]')).toHaveCount(4);
  const open=async name=>page.locator('.page-turn-live .attachment-file-preview').filter({hasText:name}).click();
  await open('FFT流程图.html');const frame=panel.frameLocator('iframe[title="HTML 预览：FFT流程图.html"]');await expect(frame.getByRole('heading',{name:'FFT 流程图'})).toBeVisible();await expect(frame.locator('svg text')).toContainText('拆分 → 递归 → 合并');await expect(frame.getByRole('heading')).toHaveCSS('color','rgb(12, 90, 80)');await expect(frame.locator('body')).toHaveAttribute('data-external-script','loaded');await expect.poll(()=>frame.getByRole('img',{name:'同目录图片'}).evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
  await frame.getByRole('button',{name:'交互 0'}).click();await expect(frame.getByRole('button',{name:'交互 1'})).toBeVisible();await expect(frame.locator('body')).toHaveAttribute('data-parent-blocked','true');assert.equal(await frame.locator('body').evaluate(()=>window.bridgeAvailable),'undefined');assert.equal(await page.locator('body').getAttribute('data-preview-injected'),null);

@@ -26,9 +26,12 @@ try{
  await row.click({button:'right'});await expect(page.getByRole('dialog',{name:'测试成员 的人物卡片'})).toContainText('右键查看的介绍');await page.keyboard.press('Escape');
  await row.focus();await page.keyboard.press('Shift+F10');await expect(page.getByRole('dialog',{name:'测试成员 的人物卡片'})).toBeVisible();await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'收起侧栏',exact:true}).click();await row.click({button:'right'});await expect(page.getByRole('dialog',{name:'测试成员 的人物卡片'})).toBeVisible();await page.keyboard.press('Escape');await row.click();await expect(page.getByRole('main',{name:'个人工位'})).toBeVisible();
- const entries=page.locator('.place-list > button');await expect(entries).toHaveCount(3);
+ const entries=page.locator('.place-list > button');await expect(entries).toHaveCount(4);
+ // 合作 sits directly above 茶歇室 and opens its own page.
+ await expect(entries.nth(0)).toHaveAttribute('aria-label','合作');await expect(entries.nth(1)).toHaveAttribute('aria-label','茶歇室');
+ await entries.nth(0).click();await expect(page.getByRole('main',{name:'合作',exact:true})).toBeVisible();await expect(entries.nth(0)).toHaveAttribute('aria-current','page');
  const iconLayout=await entries.evaluateAll(nodes=>nodes.map(n=>({texts:[...n.querySelectorAll(':scope > span')].map(s=>getComputedStyle(s).display),height:n.getBoundingClientRect().height,iconOffset:Math.abs((n.querySelector('svg').getBoundingClientRect().left+n.querySelector('svg').getBoundingClientRect().width/2)-(n.getBoundingClientRect().left+n.getBoundingClientRect().width/2))})));
- assert.ok(iconLayout.every(n=>n.texts.every(display=>display==='none')&&n.height<=46&&n.iconOffset<1),'icon sidebar has three compact centered icons without text');
+ assert.ok(iconLayout.every(n=>n.texts.every(display=>display==='none')&&n.height<=46&&n.iconOffset<1),'icon sidebar has four compact centered icons without text');
  await page.getByRole('button',{name:'待你处理',exact:true}).click();await expect(page.getByRole('dialog',{name:'待你处理',exact:true})).toBeVisible();await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'圆桌',exact:true}).click();await page.getByRole('button',{name:'茶歇室',exact:true}).click();await expect(page.locator('.room-bubble')).toHaveCount(2);
  await page.screenshot({path:path.join(shotDir,'sidebar-icons-fixed.png'),animations:'disabled'});

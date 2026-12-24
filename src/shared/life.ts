@@ -33,8 +33,8 @@ export function normalizeLife(source: Record<string, unknown>, selfId: string): 
   return { ...(routine && Object.keys(routine).length ? { routine } : {}), ...(quirks.length ? { quirks } : {}), ...(relations.length ? { relations } : {}) };
 }
 
-/** Relations to members still on the team, as persona lines led by the stable code ("- 02（Sol）："); removed members are skipped. */
-export function relationLines(member: MemberProfile, team: MemberProfile[]): string[] {
+/** Display relations to members still on the team, with codes when available. */
+export function relationLines(member: MemberProfile, team: Pick<MemberProfile, 'id' | 'name' | 'code'>[]): string[] {
   return (member.relations ?? []).flatMap(relation => {
     const other = team.find(item => item.id === relation.memberId);
     return other ? [`- ${other.code ? `${other.code}（${other.name}）` : other.name}：${relation.text}`] : [];

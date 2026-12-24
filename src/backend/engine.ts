@@ -6,7 +6,7 @@ import {RunContext} from "./engine-run-context";
 import {searchConversations} from "./conversation-search";
 import {GlmApiAdapter, isGlmApi} from "./adapters/glm-api";
 import {toolManual} from "../shared/tool-manual";
-import {SUBAGENT_TOOLS} from "../shared/subagents";
+import {SUBAGENT_TOOLS, subagentCapable, subagentSignedIn} from "../shared/subagents";
 import {isPermissionMode, permissionPreset} from "../shared/permission-modes";
 import {Extensions} from "./extensions";
 import {PersonaFile} from "./persona-file";
@@ -76,7 +76,7 @@ import type {FlowOperation, ProjectFlow} from "../shared/project-flow";
 import {PROJECT_FLOW_READS} from "../shared/project-flow";
 import type {LogReceipt} from "../shared/work-log";
 import {MemberWorkspaces} from "./member-workspaces";
-import {isPersonalRoom} from "../shared/member-workspaces";
+import {isPersonalRoom, topicRoomId, type DeskTopic, type PersonalRoom} from "../shared/member-workspaces";
 import {Roundtables} from "./roundtable";
 import {ROUNDTABLE_READS, ROUNDTABLE_WRITES} from "../shared/roundtable";
 import {JOINT_READS, JOINT_WRITES} from "../shared/joint-review";
@@ -94,6 +94,7 @@ import {createWorkApi} from "./api/work";
 import {createAutomationApi} from "./api/automation";
 import {createDataApi} from "./api/data";
 import {Subagents} from "./subagents";
+import {SideConversation} from "./side-conversation";
 
 const now = () => new Date().toISOString();
 /** Idempotency receipts are replayed within moments; older ones only grow the database. */
@@ -134,6 +135,7 @@ const bounded = (
 type Active = RunExecutionActive;
 export class Engine {
   private roomConversation: RoomConversation;
+  private sideConversationInstance?: SideConversation;
   private memberPrograms: MemberPrograms;
   private runEvents: RunEvents;
   private runControl: RunControl;
@@ -510,6 +512,7 @@ export class Engine {
       }),
     });
     this.providerRegistry = new ProviderRegistry({
+      invalidateRuntimes: engine.invalidateRuntimes.bind(engine),
       get store() { return engine.store; },
       get settings() { return engine.settings; },
       get projectFlow() { return engine.projectFlow; },
@@ -577,8 +580,11 @@ export class Engine {
       get alive() { return engine.alive; },
       adapter: (provider) => engine.adapter(provider),
       credentials: (sessionId) => engine.agentTools.agentControl.credentials(sessionId),
+      settings: () => engine.settings,
       owned: (child) => engine.owned(child),
       broadcast: () => engine.broadcast(),
+      tools: (sessionId) => engine.agentTools.toolsFor(sessionId),
+      callTool: (sessionId, name, args, signal) => engine.agentTools.controlTool(sessionId, name, args, signal),
     });
     // The OpenRig viewer was removed; drop any connections and cached samples it left behind.
     for(const entity of ['openrig_connections','openrig_samples'])this.store.deleteEntitiesWhere(entity,()=>true);
@@ -1334,6 +1340,8 @@ export class Engine {
   ) : ReturnType<MemberPrograms["useMemberPath"]> { return this.memberPrograms.useMemberPath(member, entry); }
 
   async invoke(method: string, params: any = {}): Promise<unknown> {
+    if(method==='aside.ask')return this.sideConversation.ask(params??{});
+    if(method==='aside.stop')return this.sideConversation.stop(params??{});
     if(method==='conversation.search')return searchConversations(this.store,params);
     if(method==='messageSkills.note')return new MessageSkills(this.extensions,this.nativeSkills,this.store).note(params);
     if(method==='messageSkills.list')return new MessageSkills(this.extensions,this.nativeSkills,this.store).list(Array.isArray(params.providers)?params.providers.map(String):[]);
@@ -1344,7 +1352,7 @@ export class Engine {
     }
     if(method==='room.send'||method==='session.send'){
       const members=this.store.members(),roomId=String(params.roomId??'global');
-      const providers=method==='session.send'?[this.require<Session>('sessions',String(params.sessionId)).provider]:roomId.startsWith('desk:')||roomId.startsWith('report:')?members.filter(m=>m.id===roomId.split(':').at(-1)).map(m=>m.executor):members.filter(m=>Array.isArray(params.memberIds)&&params.memberIds.includes(m.id)||roomMentions(String(params.text??''),members).ids.includes(m.id)).map(m=>m.executor);
+      const providers=method==='session.send'?[this.require<Session>('sessions',String(params.sessionId)).provider]:roomId.startsWith('desk:')||roomId.startsWith('report:')?members.filter(m=>m.id===(this.store.get<PersonalRoom>('personal_rooms',roomId)?.memberId??roomId.split(':').at(-1))).map(m=>m.executor):members.filter(m=>Array.isArray(params.memberIds)&&params.memberIds.includes(m.id)||roomMentions(String(params.text??''),members).ids.includes(m.id)).map(m=>m.executor);
       const messageSkills=await new MessageSkills(this.extensions,this.nativeSkills,this.store).resolve(params.skills,providers);
       params={...params,messageSkills};
     }
@@ -1477,6 +1485,33 @@ export class Engine {
     }
     return this.rooms.run("global", () => this.invokeCore(method, params));
   }
+  /** The tool sidebar's 侧边对话: questions about the open conversation in short-lived read-only sessions. */
+  private get sideConversation(): SideConversation {
+    return this.sideConversationInstance ??= new SideConversation({
+      members: () => this.store.members(),
+      userName: () => { const name = this.store.profile().name; return name && name !== "你" ? name : "用户"; },
+      history: async (roomId) => {
+        if (roomId.startsWith("roundtable:")) return { messages: [] };
+        return (await this.invoke("room.history", { roomId, limit: 200 })) as { messages: RoomMessage[] };
+      },
+      lounge: () => this.rooms.run("global", () => this.roomConversation.ensureLounge()),
+      // A summary-type session: no reply watchdog and no reused native session, which suits a one-off answer.
+      createSession: (projectId, member, title) => {
+        const created = this.createSession(projectId, member.executor, title, false, member.id);
+        const session = { ...created, purpose: "room-summary" as const };
+        this.store.put("sessions", session.id, session);
+        return session;
+      },
+      send: async (sessionId, prompt) => (await this.send(sessionId, prompt)) as { runId: string },
+      waitForReply: (runId, sessionId) => this.waitForReply(runId, sessionId),
+      stopRun: (runId) => this.stopRun(runId),
+      settle: async (sessionId) => {
+        const running = [...this.active.values()].filter((active) => active.ctx.session.id === sessionId).map((active) => active.completion ?? Promise.resolve());
+        if (running.length) await Promise.race([Promise.allSettled(running), new Promise((resolve) => setTimeout(resolve, 15000))]);
+      },
+      deleteSession: (sessionId) => this.deleteSession(sessionId, false, { broadcast: false }),
+    });
+  }
   private roomThread(id: string) : ReturnType<RoomConversation["roomThread"]> { return this.roomConversation.roomThread(id); }
   private roomMessageRecord(id: string) : ReturnType<RoomConversation["roomMessageRecord"]> { return this.roomConversation.roomMessageRecord(id); }
   private async invokeCore(method: string, params: any = {}): Promise<unknown> {
@@ -1492,6 +1527,7 @@ export class Engine {
     }
     if(method==='file.outputs'){const runId=String(params.runId??'');if(!this.store.get('runs',runId))return [];return this.store.list<any>('generated_files').filter(f=>f.runId===runId).map(({runId,sessionId,...file})=>file);}
     if(method==='subagent.stop')return this.subagents.stop(String(params.id??''),'你停止了这个子代理');
+    if(method==='subagent.reply')return this.subagents.reply(String(params.id??''),params.text);
     // The context panel's own budget: never above the model window, saved on the topic and as the member's default.
     if(method==='context.config'){
       const session=this.require<Session>('sessions',String(params.sessionId??''));
@@ -1525,6 +1561,48 @@ export class Engine {
       if(params.on&&!this.store.get('desk_session_links',session.id))throw Error('计划模式只在工位话题中可用');
       const next={...session,...(params.on?{planMode:true}:{}),updatedAt:now()};if(!params.on)delete next.planMode;
       this.store.put('sessions',session.id,next);this.broadcast();return {planMode:!!next.planMode};
+    }
+    if(method==='session.subagentExecutors'){
+      const session=this.require<Session>('sessions',String(params.sessionId??''));
+      if(!this.store.get('desk_session_links',session.id))throw Error('总指挥只在工位话题中可用');
+      if(!subagentCapable(session.provider,this.store.get<AcpExecutor>('executors',session.provider)?.catalogId))throw Error('这个执行端还不能派出子代理');
+      if(!Array.isArray(params.executors))throw Error('请提供执行端列表');
+      const chosen=[...new Set<string>((params.executors as unknown[]).map(String))].filter(id=>id!==session.provider);
+      for(const id of chosen){
+        if(!subagentCapable(id,this.store.get<AcpExecutor>('executors',id)?.catalogId))throw Error(`执行端 ${id} 还不能作为子代理使用`);
+        if(!this.providerRegistry.providers.some(p=>p.id===id))throw Error(`找不到执行端 ${id}`);
+      }
+      const next={...session,...(chosen.length?{subagentExecutors:chosen as ProviderId[]}:{}),updatedAt:now()};if(!chosen.length)delete next.subagentExecutors;
+      this.store.put('sessions',session.id,next);this.broadcast();return {subagentExecutors:chosen};
+    }
+    if(method==='collab.open'){
+      const session=this.require<Session>('sessions',String(params.sessionId??''));
+      return this.memberWorkspaces.openCollab(session.id);
+    }
+    if(method==='collab.start'){
+      // A collaboration is a desk topic of the commander whose main agent may send subagents to the chosen executors.
+      const member=this.store.members().find(m=>m.id===String(params.memberId??''));
+      if(!member)throw Error('请选择总指挥');
+      if(!subagentCapable(member.executor,this.store.get<AcpExecutor>('executors',member.executor)?.catalogId))throw Error(`${member.name} 的执行端还不能派出子代理，请选择使用 Claude、Codex、DSH 或 Antigravity 的成员`);
+      if(!subagentSignedIn(this.providerRegistry.providers.find(p=>p.id===member.executor)))throw Error(`${member.name} 的执行端当前未登录或不可用`);
+      if(!Array.isArray(params.executors))throw Error('请提供执行端列表');
+      const chosen=[...new Set<string>((params.executors as unknown[]).map(String))].filter(id=>id!==member.executor);
+      if(!chosen.length)throw Error('请至少选择一个可调用的执行端');
+      for(const id of chosen){
+        if(!subagentCapable(id,this.store.get<AcpExecutor>('executors',id)?.catalogId))throw Error(`执行端 ${id} 还不能作为子代理使用`);
+        if(!subagentSignedIn(this.providerRegistry.providers.find(p=>p.id===id)))throw Error(`执行端 ${id} 当前未登录或不可用`);
+      }
+      const title=String(params.title??'').trim().slice(0,80)||'合作';
+      const roomId=this.memberWorkspaces.ensureCollab(member.id);
+      const thread=await this.memberWorkspaces.newTopic(roomId,{title}) as {id:string};
+      const sessionId=this.store.get<{sessionId:string}>('desk_topics',thread.id)?.sessionId;
+      const session=sessionId&&this.store.get<Session>('sessions',sessionId);
+      if(!session)throw Error('合作话题创建失败');
+      // The commander only coordinates, so its own turns use the lowest thinking level its model offers.
+      const config=this.runConfiguration(session),options=this.providerRegistry.providers.find(p=>p.id===session.provider)?.modelOptions??[];
+      const option=options.find(o=>o.id===config.model||o.aliases?.includes(config.model??''))??options.find(o=>o.isDefault),lowest=option?.efforts[0];
+      this.store.put('sessions',session.id,{...session,subagentExecutors:chosen as ProviderId[],coordinator:true,...(lowest?{effort:lowest}:{}),updatedAt:now()});
+      this.broadcast();return {sessionId:session.id,threadId:thread.id,roomId};
     }
     if(method==='plan.execute'||method==='plan.revise'){
       const {run,session,roomId}=this.reviewablePlan(String(params.runId??''));
@@ -2684,6 +2762,9 @@ ${toolManual(manualTools)}`;
             if(this.subagents.eligible(active))ctx.persona+=`
 
 [HiveLab 合屋 子代理] 可以用 subagent_start 派出子代理分担独立的子任务（并行检索、阅读大量文件、分头调查、互不重叠的修改），再用 subagent_wait 取回结果；subagent_models 列出可选模型和思考程度，请按任务种类自行选择：简单检索、批量阅读用轻快的模型或较低思考程度，复杂分析用能力强的模型或较高思考程度。子代理只收到你写的 task，没有人物设定和对话记录，task 要写清目标、路径、线索和要交回的格式。子代理的结论是待核对的材料，关键结论自己复核后再告诉用户；本轮回答结束时未完成的子代理会被停止，所以回答前先取回结果。`;
+            const crew=this.subagents.crewHint(active);if(crew)ctx.persona+=`
+
+${crew}`;
           }catch(error){this.emit(ctx,'warning','本机操作工具暂不可用；任务继续。',undefined,'derived');}
           this.recordContextParts(ctx,marks);
           if(ctx.run.planMode&&!planInTurn(ctx.run.provider,this.store.get<AcpExecutor>('executors',ctx.run.provider)?.catalogId)&&ctx.run.provider==='dsh')ctx.persona+=`
@@ -2726,11 +2807,11 @@ ${PLAN_MODE_BRIEF}`;
     if (['claude', 'codex', 'dsh'].includes(ctx.run.provider) || catalog === 'claude') return;
     const usage = this.store.get<ContextUsage>('context_usage', ctx.session.id);
     if (!usage || usage.runId !== ctx.run.id || usage.used < Math.floor(budget.limit * budget.percent / 100)) return;
-    const link = this.store.get<{ id: string }>('desk_session_links', ctx.session.id), topic = link && this.store.get<{ id: string; memberId: string }>('desk_topics', link.id);
+    const link = this.store.get<{ id: string }>('desk_session_links', ctx.session.id), topic = link && this.store.get<DeskTopic>('desk_topics', link.id);
     if (!topic) return;
     setTimeout(() => {
       if (this.closed) return;
-      void this.invoke('room.compress', { roomId: `desk:${topic.memberId}`, threadId: topic.id, focus: '上下文达到你设定的自动压缩点，自动压缩。' })
+      void this.invoke('room.compress', { roomId: topicRoomId(topic), threadId: topic.id, focus: '上下文达到你设定的自动压缩点，自动压缩。' })
         .catch(error => console.warn('[context] automatic compression skipped:', (error as Error).message));
     }, 800);
   }
@@ -2768,9 +2849,9 @@ ${PLAN_MODE_BRIEF}`;
     const latest = this.store.list<Run>("runs").filter((r) => r.sessionId === session.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (latest?.id !== run.id) throw Error("这个话题已有更新的对话，这份计划已失效");
     if ([...this.active.values()].some((entry) => entry.ctx.session.id === session.id)) throw Error("成员还在工作，请等这一轮结束");
-    const link = this.store.get<{ id: string }>("desk_session_links", session.id), topic = link && this.store.get<{ id: string; memberId: string }>("desk_topics", link.id);
+    const link = this.store.get<{ id: string }>("desk_session_links", session.id), topic = link && this.store.get<DeskTopic>("desk_topics", link.id);
     if (!topic) throw Error("只能在工位话题里处理计划");
-    const roomId = `desk:${topic.memberId}` as RoomId;
+    const roomId = topicRoomId(topic);
     if (this.store.get<{ id: string }>("room_cursors", roomId)?.id !== topic.id) throw Error("请先切回这个话题再处理计划");
     return { run, session, roomId, threadId: topic.id };
   }

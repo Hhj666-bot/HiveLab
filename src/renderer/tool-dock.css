@@ -1,0 +1,137 @@
+/* The right tool sidebar. It is the .file-preview-panel card (glass, margins, drawer spring); tools are its tabs.
+   Every change keeps a short transition; the "off" motion level makes them instant. */
+.tool-dock{color:var(--ink)}
+.tool-dock[data-resizing]{user-select:none}
+.tool-dock-header{position:relative;z-index:20;display:flex;align-items:center;gap:6px;flex:none;min-height:46px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--surface)}
+.tool-tabs{display:flex;align-items:center;gap:4px;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tool-tabs::-webkit-scrollbar{display:none}
+.tool-tab{display:flex;align-items:center;flex:none;max-width:180px;height:30px;border:1px solid transparent;border-radius:var(--r-sm);color:var(--ink-2);
+ transition:background-color var(--motion-instant) var(--ease-out),border-color var(--motion-instant) var(--ease-out),color var(--motion-instant) var(--ease-out)}
+.tool-tab:hover:not(.selected){background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.tool-tab.selected{color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent);border-color:var(--glass-rim,var(--line))}
+.tool-tab>[role=tab]{display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 4px 0 9px;background:transparent;border:0;color:inherit;font:inherit;font-size:var(--fs-sm);font-weight:var(--fw-semibold);white-space:nowrap}
+.tool-tab>[role=tab]>span{overflow:hidden;text-overflow:ellipsis}
+.tool-tab>[role=tab]>svg{flex:none}
+.tool-tab-close{display:grid;place-items:center;flex:none;width:22px;height:22px;margin-right:3px;border-radius:var(--r-xs);color:var(--ink-3);opacity:.7;transition:opacity var(--motion-instant) var(--ease-out),background-color var(--motion-instant) var(--ease-out)}
+.tool-tab:is(:hover,.selected) .tool-tab-close{opacity:1}
+.tool-tab-close:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.tool-tab-start{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:var(--r-sm);border:1px solid transparent;color:var(--ink-2);transition:background-color var(--motion-instant) var(--ease-out),color var(--motion-instant) var(--ease-out),border-color var(--motion-instant) var(--ease-out)}
+.tool-tab-start:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.tool-tab-start.selected{color:var(--ink);border-color:var(--glass-rim,var(--line));background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.tool-dock-controls{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto;padding-left:4px;border-left:1px solid var(--line)}
+.tool-dock-body{position:relative;display:flex;flex:1;min-height:0;min-width:0}
+/* Switching tabs cross-fades the incoming tool (180 ms, guide §1.4 "页面切换 … 180ms 交叉淡入"). */
+.tool-pane{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;overflow:hidden;animation:tool-pane-in 180ms var(--ease-out) both}
+.tool-pane[hidden]{display:none}
+@keyframes tool-pane-in{from{opacity:0}}
+.file-preview-pane{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0}
+.file-preview-pane>.preview-panel-header{border-bottom:1px solid var(--line)}
+.tool-dock .preview-tab-content{position:relative}
+
+/* 开始: the tool launcher, one wide button per tool. */
+.tool-start{overflow:auto;padding:22px 18px 28px}
+.tool-start>h2{display:flex;align-items:center;gap:8px;margin:0 auto 16px;width:min(100%,440px);font-size:var(--fs-md);font-weight:var(--fw-semibold);color:var(--ink-2)}
+.tool-launcher{display:flex;flex-direction:column;gap:10px;width:min(100%,440px);margin:0 auto}
+.tool-launch{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;border:1px solid var(--glass-rim,var(--line));border-radius:var(--r-lg);background:color-mix(in srgb,var(--surface) 55%,transparent);color:var(--ink);font:inherit;text-align:left;
+ transition:background-color var(--motion-instant) var(--ease-out),border-color var(--motion-instant) var(--ease-out),transform var(--motion-fast) var(--ease-out)}
+.tool-launch:hover{background:color-mix(in srgb,var(--surface) 85%,transparent);border-color:var(--line-strong,var(--line))}
+.tool-launch:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tool-launch.opened{border-color:color-mix(in srgb,var(--focus) 45%,transparent)}
+.tool-launch-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:var(--r-sm);background:color-mix(in srgb,currentColor 12%,transparent)}
+.tool-icon-files{color:#d9a441}.tool-icon-terminal{color:#6aa7e8}.tool-icon-git{color:#5fbf86}.tool-icon-tasks{color:#e08a4a}.tool-icon-browser{color:#58a6d6}.tool-icon-aside{color:#8f86e0}
+.tool-launch-label{flex:1;min-width:0;font-size:var(--fs-md);font-weight:var(--fw-semibold)}
+
+/* Shared empty state inside a tool. */
+.tool-empty{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:28px;text-align:center;color:var(--ink-2)}
+.tool-empty strong{color:var(--ink);font-size:var(--fs-md)}
+.tool-empty p{margin:0;max-width:340px;font-size:var(--fs-sm);line-height:1.6;overflow-wrap:anywhere}
+
+/* 终端: the dark terminal fills its tab. */
+.tool-dock .workspace-terminal{flex:1;margin:0;border:0;border-radius:0}
+
+/* Git */
+.git-panel{display:flex;flex:1;flex-direction:column;min-height:0}
+.git-heading{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);flex:none}
+.git-branch{display:flex;align-items:center;gap:7px;flex:1;min-width:0;font-size:var(--fs-sm)}
+.git-branch strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.git-sync{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--ink-3);font-size:var(--fs-xs)}
+.git-sync>span{display:inline-flex;align-items:center;gap:1px}
+.git-spin{animation:subagent-spin 1.1s linear infinite}
+.git-scroll{flex:1;min-height:0;overflow:auto;padding:6px 0 16px}
+.git-group{padding:4px 0}
+.git-group h3{display:flex;align-items:center;justify-content:space-between;margin:6px 14px 4px;color:var(--ink-3);font-size:var(--fs-xs);font-weight:var(--fw-semibold);letter-spacing:.02em}
+.git-group h3>span{min-width:18px;padding:0 6px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 10%,transparent);text-align:center}
+.git-group ul,.git-group ol{list-style:none;margin:0;padding:0}
+.git-file{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:4px 12px 4px 10px;background:transparent;border:0;color:var(--ink);font:inherit;font-size:var(--fs-sm);text-align:left;transition:background-color var(--motion-instant) var(--ease-out)}
+.git-file:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.git-chevron{flex:none;color:var(--ink-3);transition:transform var(--motion-fast) var(--ease-out)}
+.expanded>.git-file .git-chevron{transform:rotate(90deg)}
+.git-file-name{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.git-file-dir{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-3);font-size:var(--fs-xs)}
+.git-letter{flex:none;width:16px;text-align:center;font-family:"Cascadia Code",Consolas,monospace;font-size:var(--fs-xs);font-weight:var(--fw-semibold)}
+.git-M,.git-T,.git-R,.git-C{color:#d9a441}.git-A{color:#5fbf86}.git-D{color:#e07a6a}.git-U{color:#58a6d6}
+.git-diff-wrap{padding:2px 10px 8px 26px;animation:tool-pane-in 160ms var(--ease-out) both}
+.git-diff{margin:0;max-height:420px;overflow:auto;padding:8px 0;border:1px solid var(--line);border-radius:var(--r-sm);background:#181916;color:#ddd8cc;font-family:"Cascadia Code",Consolas,monospace;font-size:12px;line-height:1.5;white-space:pre}
+.git-diff>span{display:block;padding:0 10px;min-width:max-content}
+.git-diff .add{background:rgb(95 191 134 / 16%);color:#b4e4c3}
+.git-diff .del{background:rgb(224 122 106 / 16%);color:#f0b9ae}
+.git-diff .hunk{color:#8fb7d9}
+.git-diff .meta{color:#9e9d8b}
+.git-log li{display:grid;grid-template-columns:auto 1fr;column-gap:7px;align-items:center;padding:5px 14px}
+.git-log li>svg{grid-row:span 2;color:var(--ink-3)}
+.git-subject{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-sm)}
+.git-log small{grid-column:2;color:var(--ink-3);font-size:var(--fs-xs)}
+.git-log code{font-family:"Cascadia Code",Consolas,monospace}
+.git-muted,.git-clean,.git-note{margin:8px 14px;color:var(--ink-3);font-size:var(--fs-sm)}
+.git-note{font-size:var(--fs-xs)}
+
+/* 侧边对话 */
+.side-chat{display:flex;flex:1;flex-direction:column;min-height:0}
+.side-chat-heading{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
+.side-chat-member{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:var(--fs-sm);color:var(--ink-2)}
+.side-chat-member select{flex:1;min-width:0;max-width:220px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);color:var(--ink);font:inherit;font-size:var(--fs-sm)}
+.side-chat-source{display:flex;align-items:center;gap:5px;margin:0;padding:6px 12px;color:var(--ink-3);font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.side-chat-source.none{color:var(--warn,var(--ink-3))}
+.side-chat-log{list-style:none;margin:0;padding:6px 12px 12px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:auto}
+.side-chat-turn{display:flex;flex-direction:column;gap:3px;max-width:92%;animation:tool-pane-in 180ms var(--ease-out) both}
+.side-chat-turn.user{align-self:flex-end;padding:8px 11px;border-radius:var(--r-md);background:color-mix(in srgb,var(--focus) 18%,var(--surface));white-space:pre-wrap;overflow-wrap:anywhere}
+.side-chat-turn.user>p,.side-chat-turn.error>p{margin:0;font-size:var(--fs-sm);line-height:1.6}
+.side-chat-turn.assistant{align-self:stretch;max-width:none}
+.side-chat-turn.assistant>small{color:var(--ink-3);font-size:var(--fs-xs)}
+.side-chat-turn.error>p{color:var(--bad)}
+.side-chat-answer{font-size:var(--fs-sm);line-height:1.65;overflow-wrap:anywhere}
+.side-chat-dots{display:flex;gap:4px;margin:4px 0 0}
+.side-chat-dots>span{width:6px;height:6px;border-radius:50%;background:var(--ink-3);animation:side-chat-dot 1.2s ease-in-out infinite}
+.side-chat-dots>span:nth-child(2){animation-delay:.15s}.side-chat-dots>span:nth-child(3){animation-delay:.3s}
+@keyframes side-chat-dot{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.side-chat-composer{display:flex;align-items:flex-end;gap:8px;margin:8px;padding:8px 8px 8px 12px;border:1px solid var(--glass-rim,var(--line));border-radius:var(--r-lg);background:color-mix(in srgb,var(--surface) 70%,transparent);flex:none;transition:border-color var(--motion-instant) var(--ease-out)}
+.side-chat-composer:focus-within{border-color:color-mix(in srgb,var(--focus) 60%,transparent)}
+.side-chat-composer textarea{flex:1;min-width:0;min-height:40px;max-height:160px;padding:2px 0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-sm);line-height:1.5;resize:none;outline:none}
+.side-chat-send{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--focus);color:#fff;border:0;transition:opacity var(--motion-instant) var(--ease-out),background-color var(--motion-instant) var(--ease-out)}
+.side-chat-send:disabled{opacity:.35}
+
+/* Previous / next over a chat picture in 文件预览. */
+.gallery-stepper{position:absolute;left:50%;bottom:12px;z-index:3;display:flex;align-items:center;gap:4px;padding:3px;translate:-50% 0;border:1px solid var(--glass-rim,var(--line));border-radius:var(--r-pill);background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(12px);box-shadow:0 6px 18px rgb(0 0 0 / 18%);animation:tool-pane-in 180ms var(--ease-out) both}
+.gallery-step{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--ink);transition:background-color var(--motion-instant) var(--ease-out),opacity var(--motion-instant) var(--ease-out)}
+.gallery-step:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.gallery-step:disabled{opacity:.3}
+.gallery-count{min-width:46px;text-align:center;font-size:var(--fs-xs);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+
+@container(max-width:640px){.tool-start{padding:14px 10px}}
+
+/* Running subagents on the 任务管理 tab; a new count pops in softly. */
+.tool-tab-badge{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;margin-left:1px;border-radius:var(--r-pill);background:var(--focus);color:#fff;font-size:10px;font-weight:var(--fw-semibold);line-height:1;font-variant-numeric:tabular-nums;animation:tool-badge-in 200ms var(--ease-out) both}
+@keyframes tool-badge-in{from{opacity:0;transform:scale(.6)}}
+
+/* 待处理 in the workspace toolbar: a bell like its neighbours, a count badge, and a list that drops down from it. */
+.attention-toolbar{position:relative;display:flex;flex:none}
+:root .preview-workspace-bar .attention-bubble.in-toolbar{position:relative;inset:auto;backdrop-filter:none;transform:none!important;display:grid;place-items:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border:1px solid var(--glass-rim,var(--line));border-radius:var(--r-sm);background:transparent;box-shadow:inset 0 1px 0 rgb(255 255 255 / 14%);color:inherit;z-index:auto;transform:none;
+ transition:background-color var(--motion-instant) var(--ease-out),color var(--motion-instant) var(--ease-out)}
+:root .preview-workspace-bar .attention-bubble.in-toolbar:is(:hover,.open){background:color-mix(in srgb,currentColor 9%,transparent);transform:none}
+:root .preview-workspace-bar .attention-bubble.in-toolbar::before{display:none}
+.attention-badge{position:absolute;top:-5px;right:-6px;display:grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--warn,#d9a441);color:#1d1d1f;font-size:10px;font-weight:var(--fw-semibold);line-height:1;font-variant-numeric:tabular-nums;animation:tool-badge-in 200ms var(--ease-out) both}
+.attention-toolbar .attention-bubble-panel{position:absolute;top:calc(100% + 8px);right:0;bottom:auto;z-index:var(--layer-menu,999);width:min(420px,calc(100vw - 32px));max-height:min(70vh,640px);transform-origin:top right;animation:attention-drop-in 220ms var(--ease-out) both}
+@keyframes attention-drop-in{from{opacity:0;transform:translateY(calc(-8px * var(--motion-distance,1))) scale(calc(1 - .03 * var(--motion-distance,1)))}}
+
+/* 右侧栏透明度: the dock's own backing follows its setting; file content keeps 文件预览与浏览器透明度. */
+:root[data-liquid-glass=true] .file-preview-panel.tool-dock::before{background:color-mix(in srgb,var(--surface) var(--workspace-dock-opacity,var(--workspace-preview-opacity,45%)),transparent)}

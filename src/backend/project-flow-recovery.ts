@@ -2,6 +2,9 @@ import type {Store} from './store';
 import type {Run,Session} from '../shared/types';
 import type {FlowOperation,OperationResult,Task} from '../shared/project-flow';
 
+/** The member a session speaks for. A built-in member's session omits memberId: the provider id is the member id. */
+export const sessionMemberId=(session:Pick<Session,'memberId'|'provider'>)=>session.memberId??session.provider;
+
 /** An operation ID alone cannot prove ownership after a handoff or a native reset. */
 export function flowRunMatches(store:Store,operation:FlowOperation,run:Run):boolean {
   if(run.flowOperationId!==operation.id||run.projectId!==operation.projectId||!operation.sessionId||run.sessionId!==operation.sessionId)return false;
@@ -9,7 +12,7 @@ export function flowRunMatches(store:Store,operation:FlowOperation,run:Run):bool
   if(!session||session.projectId!==run.projectId||session.provider!==run.provider||session.revision!==run.revision||session.flowId&&session.flowId!==operation.flowId)return false;
   if(run.nativeSessionId&&session.nativeId&&run.nativeSessionId!==session.nativeId)return false;
   const task=store.get<Task>('flow_tasks',operation.targetId);
-  return operation.kind!=='task'||!task||task.sessionId===run.sessionId&&task.memberId===session.memberId;
+  return operation.kind!=='task'||!task||task.sessionId===run.sessionId&&task.memberId===sessionMemberId(session);
 }
 
 export function finishedFlowReply(store:Store,operation:FlowOperation):OperationResult|undefined {

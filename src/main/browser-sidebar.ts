@@ -1,12 +1,12 @@
 import {WebContentsView,Menu,clipboard,dialog,shell,type BrowserWindow} from 'electron';
-import {browserExecutable,launchBrowser} from './external-browsers';
+import {edgeExecutable,launchBrowser} from './external-browsers';
 import {externalWebUrl,type BrowserSidebarState,type BrowserViewport,type ExternalBrowser} from '../shared/web-links';
 
 /** One isolated webpage view, positioned inside the renderer's right sidebar. */
 export class BrowserSidebar{
   private view?:WebContentsView;
   private requestedUrl?:string;
-  private state:BrowserSidebarState={shown:false,url:'',title:'网页浏览器',loading:false,canGoBack:false,canGoForward:false};
+  private state:BrowserSidebarState={shown:false,url:'',title:'网页浏览器',loading:false,canGoBack:false,canGoForward:false,opened:0};
   private viewport:BrowserViewport={x:0,y:0,width:0,height:0,visible:false};
   constructor(private owner:()=>BrowserWindow|undefined,private changed:(state:BrowserSidebarState)=>void){}
   snapshot(){return {...this.state};}
@@ -38,7 +38,8 @@ export class BrowserSidebar{
     const url=externalWebUrl(value);if(!url)throw Error('请输入有效的 http 或 https 网页地址。');
     const view=this.ensureView(),same=view.webContents.getURL()===url&&!this.state.error;
     this.requestedUrl=same?undefined:url;
-    this.state={...this.state,shown:true,url,error:undefined};
+    // Every open counts, so the tool sidebar brings the browser forward even when it is already showing.
+    this.state={...this.state,shown:true,url,error:undefined,opened:(this.state.opened??0)+1};
     this.publish();this.place(this.viewport);
     // did-fail-load reports navigation failures in the sidebar.
     if(!same)void view.webContents.loadURL(url).catch(()=>{});
@@ -70,17 +71,16 @@ export class BrowserSidebar{
       if(picked.canceled||!picked.filePaths[0])return {opened:false};
       await launchBrowser(picked.filePaths[0],url);return {opened:true};
     }
-    if(browser!=='edge'&&browser!=='chrome')throw Error('未知的浏览器选项。');
-    const executable=browserExecutable(browser);if(!executable)throw Error(`未找到 ${browser==='edge'?'Microsoft Edge':'Google Chrome'}，可以选择其他浏览器。`);
+    if(browser!=='edge')throw Error('未知的浏览器选项。');
+    const executable=edgeExecutable();if(!executable)throw Error('未找到 Microsoft Edge，可以选择其他浏览器。');
     await launchBrowser(executable,url);return {opened:true};
   }
   menu(value:unknown,selection=''){
     const url=externalWebUrl(value);if(!url)throw Error('网页链接无效。');
     const run=(action:()=>unknown)=>{void Promise.resolve().then(action).catch(error=>dialog.showErrorBox('无法打开链接',error.message));};
     const items:Electron.MenuItemConstructorOptions[]=[
-      {label:'在程序侧栏中打开',click:()=>run(()=>this.open(url))},
-      {label:'使用 Microsoft Edge 打开',enabled:!!browserExecutable('edge'),click:()=>run(()=>this.external(url,'edge'))},
-      {label:'使用 Google Chrome 打开',enabled:!!browserExecutable('chrome'),click:()=>run(()=>this.external(url,'chrome'))},
+      {label:'在工具栏浏览器中打开',click:()=>run(()=>this.open(url))},
+      {label:'使用 Microsoft Edge 打开',enabled:!!edgeExecutable(),click:()=>run(()=>this.external(url,'edge'))},
       {label:'使用系统默认浏览器打开',click:()=>run(()=>this.external(url,'default'))},
       {label:'选择其他浏览器…',click:()=>run(()=>this.external(url,'other'))},
       {type:'separator'},

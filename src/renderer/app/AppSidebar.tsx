@@ -6,7 +6,7 @@ import {useTabBubble} from './use-tab-bubble';
 import {useRosterBubble} from './use-roster-bubble';
 import {useSidebarPointer} from './use-sidebar-pointer';
 import {memberSignal} from "../../shared/member-notifications";
-import {Activity, Terminal, CalendarClock, ChevronDown, ChevronRight, Folder, FolderOpen, Plus, RefreshCw, Settings2, StopCircle, Users, MoreHorizontal, MessagesSquare} from "lucide-react";
+import {Activity, Terminal, CalendarClock, ChevronDown, ChevronRight, Folder, FolderOpen, Plus, RefreshCw, Settings2, StopCircle, Users, MoreHorizontal, MessagesSquare, Network} from "lucide-react";
 import {ErrorBoundary} from "../ErrorBoundary";
 import {Avatar} from "../members";
 import {projectRows} from "../../shared/project-tree";
@@ -28,7 +28,7 @@ export function AppSidebar({controller}:{controller:AppController}){
   // The open project and the open room carry the same bubble, in the theme's colour.
   const projectTree=projectRows(workProjects,collapsedProjects),projectList=useRef<HTMLDivElement>(null),placeList=useRef<HTMLElement>(null);
   const projectBubble=useRosterBubble(view==='project'?projectId:undefined,projectTree.map(row=>row.project.id).join('\0'),projectList,'data-project-id');
-  const placeBubble=useRosterBubble(view==='room'||view==='roundtable'?view:undefined,'',placeList,'data-place-id');
+  const placeBubble=useRosterBubble(view==='room'||view==='roundtable'||view==='collab'?view:undefined,'',placeList,'data-place-id');
   const side=useRef<HTMLElement>(null),pointer=useSidebarPointer(side,[sidebarTab,openMember,rosterOrder,view,projectId].join('\0'));
   return <>
 <aside className="sidebar" ref={side}>
@@ -74,6 +74,7 @@ export function AppSidebar({controller}:{controller:AppController}){
       </div>
       <nav className="place-list" aria-label={t("房间")} ref={placeList}>
       <div className="roster-bubble theme-bubble" ref={placeBubble.bubble} aria-hidden="true"/>
+      <button type="button" className={'room-entry '+(view==='collab'?'selected':'')} aria-current={view==='collab'?'page':undefined} data-place-id="collab" title={t("合作")} aria-label={t("合作")} onClick={()=>{setView('collab');setSessionId('');}}><Network size={16}/><span><strong>{t("合作")}</strong></span></button>
       <button type="button" className={`room-entry ${view === 'room' ? 'selected' : ''} ${snapshot.room.state.active ? 'active' : ''}`} aria-current={view==='room'?'page':undefined} data-place-id="room" title={t("茶歇室")} aria-label={t("茶歇室")} onClick={() => setView('room')}>
         <MessagesSquare size={16} /><span><strong>{t("茶歇室")}</strong></span>
         {snapshot.room.state.active && <span className="status-dot active" />}

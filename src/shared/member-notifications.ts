@@ -1,6 +1,7 @@
 import {t} from './i18n';
 import type {Session,Snapshot,RunSummary} from './types';
 import type {RoomId} from './types';
+import {isCollabRoom} from './member-workspaces';
 export interface MemberNoticeTarget {sessionId?:string;attentionId?:string}
 export interface MemberNotice {id:string;kind:'completed'|'question'|'approval'|'error'|'attention';title:string;body:string;target:MemberNoticeTarget}
 export function noticeMemberId(snapshot:Snapshot,notice:MemberNotice):string|undefined{
@@ -9,11 +10,11 @@ export function noticeMemberId(snapshot:Snapshot,notice:MemberNotice):string|und
  return item?.memberId??session?.memberId??session?.provider??item?.provider;
 }
 export function memberHasNews(snapshot:Snapshot,memberId:string,notices:MemberNotice[]=[]){
- return Boolean(snapshot.rooms?.some(room=>(room.memberId===memberId||room.roomId===`desk:${memberId}`||room.roomId.startsWith('report:')&&room.roomId.endsWith(':'+memberId))&&(room.unread||room.pending))||notices.some(notice=>noticeMemberId(snapshot,notice)===memberId));
+ return Boolean(snapshot.rooms?.some(room=>!isCollabRoom(room.roomId)&&(room.memberId===memberId||room.roomId===`desk:${memberId}`||room.roomId.startsWith('report:')&&room.roomId.endsWith(':'+memberId))&&(room.unread||room.pending))||notices.some(notice=>noticeMemberId(snapshot,notice)===memberId));
 }
 export type MemberSignal='idle'|'working'|'unread'|'attention';
 export function memberSignal(snapshot:Snapshot,memberId:string,notices:MemberNotice[]=[]):MemberSignal{
- const sessions=new Set(snapshot.sessions.filter(session=>(session.memberId??session.provider)===memberId).map(session=>session.id)),rooms=snapshot.rooms?.filter(room=>room.memberId===memberId||room.roomId===`desk:${memberId}`||room.roomId.startsWith('report:')&&room.roomId.endsWith(':'+memberId))??[];
+ const sessions=new Set(snapshot.sessions.filter(session=>(session.memberId??session.provider)===memberId).map(session=>session.id)),rooms=snapshot.rooms?.filter(room=>!isCollabRoom(room.roomId)&&(room.memberId===memberId||room.roomId===`desk:${memberId}`||room.roomId.startsWith('report:')&&room.roomId.endsWith(':'+memberId)))??[];
  if(rooms.some(room=>room.pending)||snapshot.approvals.some(item=>item.state==='pending'&&sessions.has(item.sessionId))||snapshot.runs.some(run=>sessions.has(run.sessionId)&&run.status==='waiting_user')||notices.some(notice=>notice.kind!=='completed'&&noticeMemberId(snapshot,notice)===memberId))return 'attention';
  if(rooms.some(room=>room.state.active)||snapshot.room.state?.active&&snapshot.room.state.speaking===memberId||snapshot.runs.some(run=>sessions.has(run.sessionId)&&['running','queued','stopping'].includes(run.status)&&!run.completedAt))return 'working';
  return memberHasNews(snapshot,memberId,notices)?'unread':'idle';

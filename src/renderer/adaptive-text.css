@@ -19,6 +19,6 @@
 :root[data-adaptive-text=true] [data-adaptive-group] select::picker(select){background:var(--adaptive-picker-surface);color:var(--adaptive-ink)}
 :root[data-adaptive-text=true] [data-adaptive-group] select :is(option,optgroup){background:transparent;color:var(--adaptive-ink)}
 :root[data-adaptive-text=true] [data-adaptive-group] select option:is(:hover,:focus,:checked){background:color-mix(in srgb,var(--adaptive-ink) 12%,var(--adaptive-picker-surface));color:var(--adaptive-ink)}
-:root[data-adaptive-text=true]:not([data-liquid-glass=true]) [data-adaptive-group] :is(.explorer-root,.topic-picker select){background:var(--adaptive-picker-surface)}
+:root[data-adaptive-text=true]:not([data-liquid-glass=true]) [data-adaptive-group] :is(.explorer-root,.topic-picker select,.desk-topic-trigger){background:var(--adaptive-picker-surface)}
 :root[data-adaptive-text=true][data-liquid-glass=true] [data-adaptive-group] select::picker(select){background:var(--navigation-menu-background);backdrop-filter:var(--navigation-filter)}
 :root[data-adaptive-text=true][data-liquid-glass=true] [data-adaptive-group] select option:is(:hover,:focus,:checked){background:color-mix(in srgb,var(--adaptive-ink) 12%,transparent)}

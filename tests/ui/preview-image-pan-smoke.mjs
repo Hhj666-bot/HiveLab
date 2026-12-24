@@ -6,7 +6,7 @@ try{
  const page=await browser.newPage({viewport:{width:1500,height:950}});page.setDefaultTimeout(8000);
  await page.addInitScript(()=>{localStorage.setItem('hivelab.file-preview.width','560');});
  await page.goto(server.resolvedUrls.local[0]+'tests/ui/appearance-notice-fixture.html');await page.evaluate(()=>window.fixtureOpen('large.png'));
- const panel=page.getByRole('complementary',{name:'文件预览侧栏',exact:true}),image=panel.getByRole('img',{name:'large.png',exact:true}),viewport=panel.getByLabel('文件正文',{exact:true}),surface=panel.locator('.panel-image-preview');
+ const panel=page.getByRole('complementary',{name:'工具栏',exact:true}),image=panel.getByRole('img',{name:'large.png',exact:true}),viewport=panel.getByLabel('文件正文',{exact:true}),surface=panel.locator('.panel-image-preview');
  await expect.poll(()=>image.evaluate(n=>n.naturalWidth)).toBe(1600);
  for(let i=0;i<4;i++)await panel.getByRole('button',{name:'放大文件预览',exact:true}).click();
  await expect(panel.getByRole('button',{name:'恢复文件预览为100%',exact:true})).toHaveText('200%');

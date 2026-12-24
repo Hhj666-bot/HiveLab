@@ -10,6 +10,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, shell, s
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { RENDERER_METHODS } from '../shared/rpc-methods';
+import { gitDiff, gitStatus } from './workspace-git';
 import {BrowserSidebar} from './browser-sidebar';
 import {createContrastFrameReader} from './text-contrast';
 import {AdaptiveTextColorCache} from './adaptive-text-cache';
@@ -531,6 +532,8 @@ function registerIpc() {
       if(method==='explorer.reveal'||statSync(target).isFile()&&!OPENABLE_DOCUMENT.test(target)&&!/\.(?:doc|xls|ppt|rtf|odt|ods|odp|mp4|webm|mov|mp3|wav|flac|m4a|ogg)$/i.test(target)){shell.showItemInFolder(target);return {revealed:true};}
       const error=await shell.openPath(target);if(error)throw Error(error);return {opened:true};
     }
+    if(method==='git.status')return gitStatus(workspaceFiles.resolve(params?.rootId,''));
+    if(method==='git.diff')return gitDiff(workspaceFiles.resolve(params?.rootId,''),params?.path,params?.staged);
     if(method==='terminal.list')return workspaceTerminals.list();
     if(method==='terminal.open')return workspaceTerminals.open(params?.rootId,workspaceFiles.resolve(params?.rootId,params?.path??''),params?.cols,params?.rows);
     if(method==='terminal.read')return workspaceTerminals.read(params?.id,params?.cursor);
@@ -562,7 +565,7 @@ function registerIpc() {
       const target=params?.id?item?.directory:['plugin','skill'].includes(params?.kind)?path.join(catalog.directory,params.kind+'s'):catalog.directory;if(!target)throw Error('扩展不存在');const error=await shell.openPath(target);if(error)throw Error(error);return {opened:true};
     }
     if(method==='extensions.openExamples'){const target=path.join(dist,'extensions','examples'),error=await shell.openPath(target);if(error)throw Error(error);return {opened:true};}
-    const extensionForMethod:Record<string,string>={'file.export':'hivelab-files','file.preview':'hivelab-previews','background.save':'hivelab-backgrounds','background.import':'hivelab-backgrounds','background.wallpaper':'hivelab-backgrounds'};
+    const extensionForMethod:Record<string,string>={'file.export':'hivelab-files','file.preview':'hivelab-previews','background.save':'hivelab-backgrounds','background.apply':'hivelab-backgrounds','background.import':'hivelab-backgrounds','background.wallpaper':'hivelab-backgrounds'};
     if(extensionForMethod[method])await request('internal.extensions.require',{id:extensionForMethod[method]});
     if (method === 'executor.save') return saveExecutor(params);
     if(method==='executor.authenticate'){
@@ -764,6 +767,7 @@ function registerIpc() {
     }
     if(method==='startup.saveScene')return startupMedia.saveFrame(params?.data,params?.previous);
     if(method==='background.get')return backgrounds.get(String(params?.page??'home'));
+    if(method==='background.apply')return backgrounds.apply(params,String(params?.page??'home'),params?.targets);
     if(method==='background.save')return backgrounds.save(params,String(params?.page??'home'));
     if(method==='background.import'||method==='background.wallpaper'){
       const wallpaper=method==='background.wallpaper';

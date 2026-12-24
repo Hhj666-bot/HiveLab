@@ -26,7 +26,7 @@ try{
  await page.getByRole('button',{name:'外观',exact:true}).click();await unfoldSettings(page);await page.getByRole('checkbox',{name:'液态玻璃',exact:true}).check();await page.getByRole('checkbox',{name:'自适应文本对比色',exact:true}).uncheck();await page.getByRole('dialog').getByRole('button',{name:'关闭对话框',exact:true}).click();console.log('Glass enabled.');
  await page.getByRole('button',{name:'茶歇室',exact:true}).click();
  await page.locator('.attachment-file-preview').filter({hasText:'FFT流程图.html'}).click();
- console.log('Opened HTML.');const panel=page.getByRole('complementary',{name:'文件预览侧栏'}),frame=panel.frameLocator('iframe');
+ console.log('Opened HTML.');const panel=page.getByRole('complementary',{name:'工具栏'}),frame=panel.frameLocator('iframe');
  await expect(frame.getByRole('heading',{name:'FFT 流程图'})).toBeVisible();
  await expect(panel.getByRole('button',{name:'在资源管理器中打开',exact:true})).toBeVisible();
  await expect(panel.getByRole('button',{name:'更多文件操作',exact:true})).toHaveCount(0);

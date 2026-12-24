@@ -15,7 +15,7 @@ export class BackgroundLibrary{
   readonly wallpapers:WallpaperLibrary;
   constructor(readonly root:string,playerDirectory?:string){this.wallpapers=new WallpaperLibrary(path.join(this.folder,'wallpapers'),playerDirectory);}
   get folder(){return path.join(this.root,'backgrounds');}
-  private page(page:string){if(page.length>160||!/^(home|lounge|roundtable|desk:[\w-]+|project:[\w-]+|report:[\w-]+:[\w-]+)$/.test(page))throw Error('背景页面标识无效。');return page;}
+  private page(page:string){if(page.length>160||!/^(home|collab|lounge|roundtable|desk:[\w-]+|project:[\w-]+|report:[\w-]+:[\w-]+)$/.test(page))throw Error('背景页面标识无效。');return page;}
   private async document():Promise<Record<string,unknown>>{
     let raw:string;try{raw=await readFile(path.join(this.folder,'preferences.json'),'utf8');}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return {};throw error;}
     const saved=JSON.parse(raw);if(!saved||typeof saved!=='object'||Array.isArray(saved))throw Error('背景配置无法读取，请保留配置文件并检查内容。');
@@ -28,13 +28,39 @@ export class BackgroundLibrary{
   private serial<T>(action:()=>Promise<T>):Promise<T>{const task=this.tail.then(action,action);this.tail=task.catch(()=>{});return task;}
   private async persist(value:BackgroundPreferences,page='home'){
     const pages=await this.document();this.page(page);if(!(page in pages)&&Object.keys(pages).length>=500)throw Error('背景页面数量超过上限。');pages[page]=value;
+    await this.writePages(pages);return value;
+  }
+  private async writePages(pages:Record<string,unknown>){
     await mkdir(this.folder,{recursive:true});const temp=path.join(this.folder,randomUUID()+'.tmp');
-    await writeFile(temp,JSON.stringify({version:2,pages},null,2));await rename(temp,path.join(this.folder,'preferences.json'));return value;
+    await writeFile(temp,JSON.stringify({version:2,pages},null,2));await rename(temp,path.join(this.folder,'preferences.json'));
+  }
+  private patched(old:BackgroundPreferences,patch:unknown){
+    const p=patch&&typeof patch==='object'?patch as Record<string,unknown>:{};
+    // The renderer may adjust presentation; only a native picker can add or replace media.
+    return normalizeBackground({...old,...Object.fromEntries(['mode','preset','dim','blur','fit','paused','respectReducedMotion','matte','sidebarTransparency','headerTransparency','previewTransparency','dockTransparency','terminalTransparency','welcomeCardTransparency'].filter(key=>key in p).map(key=>[key,p[key]])),media:old.media});
   }
   save(patch:unknown,page='home'){return this.serial(async()=>{
-    const old=await this.get(page),p=patch&&typeof patch==='object'?patch as Record<string,unknown>:{};
-    // The renderer may adjust presentation; only a native picker can add or replace media.
-    return this.persist(normalizeBackground({...old,...Object.fromEntries(['mode','dim','blur','fit','paused','respectReducedMotion','matte','sidebarTransparency','headerTransparency','previewTransparency','terminalTransparency','welcomeCardTransparency'].filter(key=>key in p).map(key=>[key,p[key]])),media:old.media}),page);
+    return this.persist(this.patched(await this.get(page),patch),page);
+  });}
+  /** Copy the saved media reference and its presentation in a single atomic file update. */
+  apply(patch:unknown,page:string,targets:unknown){return this.serial(async()=>{
+    if(!Array.isArray(targets)||targets.length>500)throw Error('背景页面数量超过上限。');
+    const pages=await this.document(),updated:Record<string,BackgroundPreferences>={};
+    const read=(id:string)=>normalizeBackground(pages[this.page(id)]??defaultBackground(id));
+    const source=this.patched(read(page),patch);
+    const {mode,preset,dim,blur,fit,paused,respectReducedMotion}=source;
+    updated[page]=source;
+    for(const id of targets){
+      if(typeof id!=='string')throw Error('背景页面标识无效。');
+      if(id===page)continue;
+      const old=read(id);
+      updated[id]=normalizeBackground({...old,mode,preset,dim,blur,fit,paused,respectReducedMotion,
+        media:mode==='media'?source.media:old.media});
+    }
+    Object.assign(pages,updated);
+    if(Object.keys(pages).length>500)throw Error('背景页面数量超过上限。');
+    await this.writePages(pages);
+    return updated;
   });}
   import(file:string,source:'local'|'wallpaper-engine'='local',name?:string,page='home'){return this.serial(async()=>{
     this.page(page);

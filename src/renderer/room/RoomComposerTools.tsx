@@ -68,6 +68,8 @@ export function RoomComposerTools({ controller, roomHint }: { controller: RoomCo
                     : t("可发送补充，将排到下一轮")
                 : personalSession?.planMode && !personalSession.restoredHistoryOnly
                   ? t("计划模式：先拟定计划，你批准后再动手")
+                : personalSession?.subagentExecutors?.length && !personalSession.restoredHistoryOnly
+                  ? t("合作：总指挥可派子代理给 {0}", personalSession.subagentExecutors.map((id) => snapshot.providers.find((p) => p.id === id)?.name ?? id).join("、"))
                 : personalSession?.restoredHistoryOnly
                   ? t("只读历史")
                   : personalSession && !personalSession.writeMode

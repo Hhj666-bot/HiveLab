@@ -8,12 +8,14 @@ HiveLab is a desktop workbench for a team of AI "members", running on your own c
 
 > Version 0.1.0 · Windows 10 / 11 x64 · Electron + React + SQLite · Interface languages: 中文 / English
 
+**New in the source build** · [Cross-executor collaboration and subagents](#collaborate) · [Tool sidebar and model refresh](#what-is-inside) · [Changelog](CHANGELOG.md)
+
 ![The team on the home page](docs/media/h01-hero.png)
 
 ## Highlights
 
 - **Official programs, no model relay.** HiveLab drives the Claude Code, Codex and ACP programs installed on your machine. Subscriptions, API keys and model lists come from those programs. Requests never pass through a HiveLab server (there is none).
-- **One team, four ways to work.** A personal desk for one-to-one work, a lounge for chatting and meetings, a project meeting room for deliveries, and a roundtable for independent proposals. Models from different vendors can discuss and cross-check each other.
+- **One team, five ways to work.** A personal desk for one-to-one work, a commander for delegating tasks across executors, a lounge for chatting and meetings, a project meeting room for deliveries, and a roundtable for independent proposals. Models from different vendors can discuss and cross-check each other.
 - **Your files stay put.** Except in a member's own folder, changes happen in a working copy. Conflicts are checked before anything is written back, and you confirm or accept the result.
 - **Never an automatic resend.** After a crash, a network failure or an unconfirmed delivery, the run is marked "result to be checked" and you decide what happens next.
 - **Visible process.** Each reply shows the model, thinking level and time actually used; context usage, call counts and subagent steps can be inspected; diagnostics name the source of every conclusion and say "unconfirmed" when there is none.
@@ -40,16 +42,28 @@ On first launch the team is empty. Then:
 4. Go back to the home page, run the "ready check" and click a portrait to start.
 5. **Settings → Language · Language** switches the interface to English.
 
-## Four workspaces
+## Five workspaces
 
 | You want to… | Go to | Files |
 | --- | --- | --- |
 | Have one member write, edit or look at something | **Desk** | Personal folder read-write; other folders use a task copy |
+| Delegate parts of a task to different executors | **[Collaborate](#collaborate)** | Subagents share the commander’s working directory and start read-only |
 | Chat or hold a meeting with several members | **Lounge** | Restricted by default; switch to desk capabilities to let members use tools |
 | Deliver multi-task work in rounds, with your sign-off | **Project meeting room** | Discussion is read-only; execution happens in separate copies and is written back after acceptance |
 | Get several independent versions and compare | **Roundtable** | Never changes your files; conclusions can go back to a project |
 
+## Collaborate
+
+Choose a signed-in commander, allow at least one other executor and select **Start collaboration**. Describe the goal once. The commander assigns subtasks, chooses a model and reasoning level for each where supported, and reports the results. Collaboration history stays separate from the commander’s desk.
+
+Open **Tasks** in the tool sidebar to see the current conversation’s task tree. Filter by status, inspect a result, stop an active subagent or ask a follow-up after it finishes. Up to four subagents can run at once, with at most one writer.
+
+![Example task tree and a follow-up conversation](docs/media/subagent-tree.png)
+
 ## What is inside
+
+- **Tool sidebar** groups file preview, terminal, browser, Tasks, Git and Side chat in tabs. Inspect branches, diffs and recent commits in the read-only Git panel. Ask a member about the open topic in Side chat without adding messages to the main thread.
+- **Model refresh** checks idle executors periodically and notices local catalog changes for Claude and Codex. A failed check keeps the last working list until a retry. Availability depends on the executor and account.
 
 - **Desk**: topics, plan mode, subagents (up to 4 at once, one of them writable), a context meter with compaction, attachments, three permission levels, task copies you can apply, undo or discard.
 - **Lounge**: free chat or turn-based meetings with hand-raising, minutes, per-member reply limits, an always-visible stop button.
@@ -59,7 +73,7 @@ On first launch the team is empty. Then:
 - **Member tools**: `ask_user`, `read_file` (text, Word, Excel, PowerPoint, PDF), `edit_file`, `create_file` (PDF, Word, Excel, CSV, Markdown, PNG), `open_browser`, `computer`, `desktop`, image generation and subagents.
 - **Attention, search, automation**: one bubble for everything waiting on you, search across all conversations, optional daily greeting, member chatter and scheduled reminders under a daily budget.
 - **Usage and diagnostics**: quota windows, a token calendar, reply time, call counts and six-area diagnostics, all from data the official programs actually return.
-- **Appearance**: themes, per-page backgrounds, Wallpaper Engine import, liquid glass, chat appearance, motion levels, the "tunnel reveal" startup animation or your own video.
+- **Appearance**: themes, per-page wallpaper presets outside Home, an option to apply a background to all pages, Wallpaper Engine import, liquid glass, chat appearance, motion levels, the "tunnel reveal" startup animation or your own video.
 
 ## Safety
 
@@ -87,7 +101,7 @@ Tests use temporary, signed-out profiles and never call a real model. See [CONTR
 
 - Fully verified on Windows only; macOS (arm64) packaging exists but has not been verified on a real machine.
 - Some backend-generated text (diagnostics, a few engine states, backup and restore messages) is still Chinese in the English interface; prompts sent to members are always Chinese.
-- Plan mode works with Claude, Codex and DeepSeek Harness; subagents with Claude, Codex, DeepSeek Harness, added Claude connections and Antigravity.
+- Plan mode works with Claude, Codex and DeepSeek Harness. Delegating to another executor requires an available, signed-in connection.
 - Unsigned builds may trigger the Windows SmartScreen prompt on first run.
 - Request counts are not a bill; real quota and cost come from the official programs.
 
@@ -99,4 +113,4 @@ The portraits of the three default members (Claude, Codex, DeepSeek) are by ZipZ
 
 ## License
 
-The source code is under the [MIT License](LICENSE). The character artwork (`src/renderer/assets/`) and the screenshots and clips in `docs/media/` are not covered: the artwork requires credit and noncommercial use, see [ATTRIBUTION.md](ATTRIBUTION.md).
+The source code is under the [MIT License](LICENSE). The character artwork (`src/renderer/assets/`), bundled wallpapers (`public/wallpapers/`) and the screenshots and clips in `docs/media/` are not covered: the artwork requires credit and noncommercial use, see [ATTRIBUTION.md](ATTRIBUTION.md).

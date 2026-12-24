@@ -2,7 +2,7 @@ import {t} from './i18n';
 import {useEffect} from 'react';
 import {backgroundUrl,useHomeBackground} from './home-background';
 import {readStartupScene,saveStartupScene,startupScenePlan,type StartupScene} from '../shared/startup-animation';
-import type {BackgroundPreferences} from '../shared/background';
+import {displayBackground,type BackgroundPreferences} from '../shared/background';
 import morning from './assets/rooms/morning.webp';
 import afternoon from './assets/rooms/afternoon.webp';
 import evening from './assets/rooms/evening.webp';
@@ -36,7 +36,7 @@ export async function refreshStartupScene(p:BackgroundPreferences){
 }
 /** Runs beside the app and only acts when the home wallpaper or its look changes. */
 export function StartupSceneSync(){
- const home=useHomeBackground('home'),p=home.preferences;
+ const home=useHomeBackground('home'),p=displayBackground(home.preferences);
  useEffect(()=>{
   if(!window.hivelab||home.error||home.busy)return;
   void refreshStartupScene(p).catch(error=>{console.warn('启动场景未能生成，下次启动使用实时壁纸。',error);});

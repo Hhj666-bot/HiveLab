@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {BookmarkPlus, Columns2, Download, MoreHorizontal, Plus, Unlink, Eraser, FileStack, Layers, MessageSquarePlus, MessagesSquare, Sparkles, Trash2} from "lucide-react";
 import {RoomPresence} from "../discussion-status";
 import {RoomHeader} from "../room-header";
-import {shortDateTime} from "../ui";
+import {RoomTopicPicker} from "./RoomTopicPicker";
 import {RoomSummaryDrawer} from "./RoomSummaryDrawer";
 import {Briefcase} from "lucide-react";
 import type {RoomController} from "./use-room-controller";
@@ -13,11 +13,17 @@ export function RoomToolbar({controller}:{controller:RoomController}){
     sending, busy, setBusy, stopping, capabilitySaving, setCapabilitySaving, setArchiveId, panel, setPanel, setNewTopic, summarizer, noTopic,
     selectedId, archived, threads, thread, messages, compressing, toggle, resumeDiscussion, chooseHand, endDiscussion, afterTopicChange, manage,
     compressCurrent, uninherit, exportTopic, recordItems, compactHeader, deskToolbar, deskCapabilities, selectTopic, snapshot, split, project,
-    personal, surface
+    personal, surface, roomId, setReloads
   }=controller;
   const capabilityControl=global&&!personal&&!project&&!surface?<button type="button" className="button small secondary room-capability-button" aria-label={t("茶歇室工位能力")} aria-pressed={deskCapabilities} disabled={capabilitySaving||busy||sending||state.active||Boolean(compressing)||state.generatingImage||archived||!snapshot.backendReady} title={state.active?t("先暂停讨论并等待当前发言结束，再切换能力"):deskCapabilities?t("工位能力已启用：沿用各成员的工具与权限设置，工作文件默认保存到茶歇室文件夹。点击切回受限聊天。"):t("受限聊天：成员主要进行对话。点击启用与个人工位相同的工具和权限。")} onClick={async()=>{setCapabilitySaving(true);try{await invoke('room.capabilities',{mode:deskCapabilities?'limited':'desk'});}catch{}finally{setCapabilitySaving(false);}}}><Briefcase size={14}/>{capabilitySaving?t("保存中…"):deskCapabilities?t("能力：工位"):t("能力：受限")}</button>:undefined;
   
-  const topicPicker=<label className="topic-picker"><select aria-label={t("话题记录")} title={thread?.title} value={selectedId} disabled={busy||noTopic||personalLoading} onChange={event => void selectTopic(event.target.value)}>{noTopic&&<option value="">{t("当前文件夹暂无话题")}</option>}{threads.map(item => <option key={item.id} value={item.id}>{item.archivedAt ? t("归档 · ") : t("当前 · ")}{item.lastMessageAt?shortDateTime(item.lastMessageAt):t("暂无对话")} · {item.title}</option>)}</select></label>;
+  const topicPicker=<RoomTopicPicker key={roomId} threads={threads} selectedId={selectedId} disabled={busy||noTopic||personalLoading}
+    onSelect={id => void selectTopic(id)} deleteDisabled={!snapshot.backendReady||sending||stopping||state.active||Boolean(state.compressing)}
+    onDelete={personal?.kind==='desk'?async (id, deleteFiles) => {
+      await invoke('room.delete', {threadId:id, deleteFiles}, t("话题已删除。"));
+      if (id===selectedId) afterTopicChange();
+      else setReloads(n => n + 1);
+    }:undefined}/>;
   const topicCreation=archived ? <span className="topic-archived">{t("归档记录 · 只读 ")}<button type="button" className="link-button" onClick={() => setArchiveId(undefined)}>{t("回到当前话题")}</button><button type="button" className="link-button" disabled={busy || state.active || Boolean(compressing)} onClick={() => thread && setNewTopic({ from: thread })}><FileStack size={12} />{t("接着聊")}</button></span>
         : <button type="button" className={compactHeader?'button small quiet desk-new-topic':'button small secondary'} aria-label={t("开新话题")} title={t("开新话题")} disabled={busy || personalLoading || (personal?.kind!=='desk'&&(state.active||Boolean(compressing)||!messages.length)) || !snapshot.backendReady} onClick={()=>{if(personal?.kind==='desk'){setBusy(true);void invoke('room.archive',{inherit:false},t("新话题已创建，发送第一条消息后会自动命名。")).then(()=>{setPanel(false);afterTopicChange();}).catch(()=>{}).finally(()=>setBusy(false));}else setNewTopic({});}}>{compactHeader?<Plus size={17}/>:<><MessageSquarePlus size={14} />{t("开新话题")}</>}</button>;
   const presence=!archived&&!personal&&!surface?.readOnly?<RoomPresence discussion={discussion} state={state} invited={invited} ready={member=>ready(member.executor)}
@@ -39,8 +45,8 @@ export function RoomToolbar({controller}:{controller:RoomController}){
         {personal?.kind==='report'&&<button type="button" className="icon-button" title={t("导出完整话题")} aria-label={t("导出当前话题")} disabled={busy || state.active || !messages.length || !snapshot.backendReady} onClick={() => void exportTopic()}><Download size={16} /></button>}
       </div>
     </header>
-    {personal?.kind==='report'&&personal.subbar&&<div className="room-topic-bar">{personal.subbar}</div>}
-    {personal?.kind!=='report'&&<div className="room-topic-bar">{topicPicker}
+    {personal?.subbar&&<div className="room-topic-bar">{personal.subbar}</div>}
+    {personal?.kind!=='report'&&!personal?.subbar&&<div className="room-topic-bar">{topicPicker}
       {topicCreation}
       <button type="button" className={`icon-button topic-more ${panel ? 'pressed' : ''}`} aria-label={t("话题操作")} aria-haspopup="menu" title={t("话题管理、压缩、导出和清空")} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom + 6, items: [
         { label: panel ? t("收起话题管理") : t("话题管理"), icon: <Layers size={14} />, onSelect: () => setPanel(value => !value) },

@@ -26,6 +26,8 @@ import {errorText, isActiveRun, providerSummary, runnable, sessionTitle, useTick
 import {useSegmentedIndicator} from "../segmented-indicator";
 import {useAppStore, useAppActions} from "./store-context";
 import {useAppBackend} from "./use-app-backend";
+import {isCollabRoom} from "../../shared/member-workspaces";
+import {requestCollab} from "../collab";
 export function useAppController(){
   const state=useAppStore(state=>state),actions=useAppActions();
   const {
@@ -126,6 +128,8 @@ export function useAppController(){
   function openDesk(memberId:string){setDeskMemberId(memberId);setView('desk');setSessionId('');perform('desk.open',{memberId});}
   async function openSearchMatch(match:ConversationMatch,query:string,signal:AbortSignal){
     const {roomId}=match;
+    // A 合作 conversation opens on the 合作 page, never on the commander's desk.
+    if(isCollabRoom(roomId)){requestCollab(match.threadId.replace(/^desk-topic-/,''));setView('collab');setSessionId('');setSearchFocus({roomId,threadId:match.threadId,messageId:match.messageId,nonce:Date.now(),query});return;}
     if(roomId.startsWith('desk:')){
       const memberId=roomId.slice(5);
       if(match.directory)await invoke('desk.switchFolder',{memberId,directory:match.directory});
@@ -143,6 +147,7 @@ export function useAppController(){
     setSessionId('');setSearchFocus({roomId,threadId:match.threadId,messageId:match.messageId,nonce:Date.now(),query});
   }
   function openRecordedSession(target:Session){
+    if(target.coordinator){requestCollab(target.id);setView('collab');setSessionId('');return;}
     const personal=snapshot.rooms?.find(r=>r.roomId===target.roomId);
     if(target.roomId?.startsWith('report:')){if(personal?.projectId)setProjectId(personal.projectId);setReportMemberId(personal?.memberId??memberIdOf(target));setView('reports');setSessionId('');return;}
     if(target.roomId?.startsWith('project:')){setProjectId(target.roomId.slice(8));setView('project');setSessionId('');return;}
@@ -266,7 +271,7 @@ export function useAppController(){
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.ctrlKey&&e.code==='Backquote'){e.preventDefault();if(terminalShown)setTerminalShown(false);else openTerminal();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[terminalShown,workspaceRoots.rootId]);
   const fileMemberId=snapshot.members.find(m=>m.id===(workspaceRoots.root?.memberId||deskMemberId))?.id??snapshot.members[0]?.id;
   async function pickWorkspaceFolder(){try{const picked=await invoke<WorkspaceRoot|null>('explorer.pick',{},undefined,{background:true});if(picked){await workspaceRoots.refresh();workspaceRoots.setRootId(picked.id);setSidebarTab('files');window.dispatchEvent(new Event('hivelab:sidebar-expand'));}}catch(e){notify(errorText(e),true);}}
-  const backgroundTitle=view==='desk'?tr("{0} 的工位", team.get(deskMemberId)?.name??tr("成员")):view==='reports'?tr("{0} · {1} 的汇报", project?.name??'', team.get(reportMemberId)?.name??tr("成员")):view==='project'?tr("{0} 的会议室", project?.name??''):view==='roundtable'?tr("圆桌"):view==='room'?tr("茶歇室"):tr("首页");
+  const backgroundTitle=view==='desk'?tr("{0} 的工位", team.get(deskMemberId)?.name??tr("成员")):view==='reports'?tr("{0} · {1} 的汇报", project?.name??'', team.get(reportMemberId)?.name??tr("成员")):view==='project'?tr("{0} 的会议室", project?.name??''):view==='roundtable'?tr("圆桌"):view==='collab'?tr("合作"):view==='room'?tr("茶歇室"):tr("首页");
   return {
     ...state, ...actions, terminalNonce, reportRoster, reportEntries, openReport, cancelSearch, showMemberNotice, dismissMemberNotice,
     readMemberNotices, notificationIsland, toastCounter, notify, seenChanges, openCollaboration, openInvite, inviteTimer, openProject, enterMeeting,

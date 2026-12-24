@@ -8,7 +8,7 @@ export function textGroupCacheKey(group:TextGroup){
  if(kind==='toolbar-leading')return kind;
  if(kind==='home-actions')return kind;
  if(kind==='home-names')return kind;
- if(kind==='topic-controls')return kind+':'+(node.querySelector('select')?.getAttribute('aria-label')??'tools');
+ if(kind==='topic-controls')return kind+':'+(node.querySelector('select,.desk-topic-trigger')?.getAttribute('aria-label')??'tools');
  if(kind==='review-control')return kind;
  if(kind==='sidebar-label')return kind+':'+(node.firstElementChild?.textContent??node.textContent??'').trim().slice(0,120);
  if(['brand','tabs','people','navigation','projects','footer','files','sidebar-label'].includes(kind))return kind+':'+node.className;
@@ -26,7 +26,7 @@ export function textGroupLooseKey(group:TextGroup){
  const node=group.anchor,classes=[...node.classList].filter(name=>!['enter','selected','active','open','focused'].includes(name)).join('.');
  return ('~'+[group.kind,node.tagName,classes,node.closest('[data-message-id]')?'message':''].join(':')).slice(0,512);
 }
-const PRESERVE='script,style,option,svg,canvas,pre,.syntax-code,.word-layout-preview,.docx-wrapper,.panel-image-preview,.terminal-screen,#hivelab-startup';
+const PRESERVE='script,style,option,svg,canvas,pre,.syntax-code,.word-layout-preview,.docx-wrapper,.panel-image-preview,.terminal-screen,.subagent-popover,#hivelab-startup';
 /** A sidebar page turning in counts by where it lands, so its colours arrive with it. */
 export function visibleTextElement(node:HTMLElement){if(node.closest('[data-motion-resting]'))return false;const r=node.getBoundingClientRect();return r.width>6&&r.height>6&&r.bottom>0&&r.top<innerHeight&&(!!node.closest('.sidebar-page.current')||r.right>0&&r.left<innerWidth)&&getComputedStyle(node).visibility==='visible';}
 /** Group shared surfaces first, then cover remaining DOM text automatically.
@@ -49,7 +49,7 @@ export function collectTextGroups(scope:ParentNode=document):TextGroup[]{
  for(const root of nodes(scope,'.home-toolbar-actions'))add(root,'home-actions',[root],nodes(root,'button'));
  for(const root of nodes(scope,'.standee-cast')){const names=nodes(root,'.standee-name');add(root,'home-names',names,names);}
  for(const root of nodes(scope,'.room-title'))add(root,'toolbar',[root],[root]);
- for(const root of nodes(scope,'.room-topic-bar'))add(root,'topic-controls',[root],nodes(root,'select,:scope>button'));
+ for(const root of nodes(scope,'.room-topic-bar'))add(root,'topic-controls',[root],nodes(root,'select,.desk-topic-trigger,:scope>button'));
  for(const root of nodes(scope,'.project-review-level'))add(root,'review-control',[root],nodes(root,'select'));
  for(const root of nodes(scope,'.workspace-icon-actions'))add(root,'toolbar-actions',[root],nodes(root,':scope>button,:scope>.workspace-menu>summary'));
  // Topic controls and review settings keep one shared ink, including arrows.

@@ -1,7 +1,7 @@
 import {nativeClaudeRuntime,nativeClaudeArguments} from '../native-plugin-runtime';
 import {normalizeClaudeBaseUrl} from '../../shared/claude-api';
 import { observeVersion } from '../compatibility';
-import { inheritedEffortUnsupported, readClaudeModels } from './claude-models';
+import { claudeCatalogStamp, inheritedEffortUnsupported, readClaudeModels } from './claude-models';
 import { plainRoomSpeech, ROOM_READ_TOOLS, roomProjectFiles } from './chat-policy';
 import {defaultBrowserLoginCommand,defaultBrowserLoginEnvironment} from '../login-browser';
 import type { ChildProcess } from 'node:child_process';
@@ -381,7 +381,7 @@ export class ClaudeAdapter implements Adapter {
       stdinWritable:!!this.child?.stdin?.writable, processAlive:!!this.child&&this.child.exitCode===null&&this.child.signalCode===null };
   }
 
-  runtimeFingerprint(context:AdapterContext){const command=resolveCli('claude',this.settingsFor(context.settings),this.environment(context.env));return runtimeFingerprint(context,[command.path,command.command]);}
+  runtimeFingerprint(context:AdapterContext){const env=this.environment(context.env),command=resolveCli('claude',this.settingsFor(context.settings),env);return runtimeFingerprint(context,[command.path,command.command],claudeCatalogStamp(env.CLAUDE_CONFIG_DIR));}
   canReuse(){return this.reusable&&this.correlated&&this.streamCorrelation&&!this.context&&!!this.child?.stdin?.writable&&this.child.exitCode===null&&this.child.signalCode===null;}
   private async closeTransport(){
     if(this.closing)return this.closing;
@@ -392,7 +392,7 @@ export class ClaudeAdapter implements Adapter {
   async dispose(){if(this.context)this.stopped=true;await this.closeTransport();}
 
   private async check(command: CliCommand, env: NodeJS.ProcessEnv, cwd: string,subscription=true,fresh=false): Promise<ClaudeCheck> {
-    const key = createHash('sha256').update(JSON.stringify({ command, files: [command.path, join(dirname(command.path), 'package.json'), join(env.CLAUDE_CONFIG_DIR!, '.credentials.json')].map(fileStamp), cwd: resolve(cwd), env })).digest('hex');
+    const key = createHash('sha256').update(JSON.stringify({ command, catalog: claudeCatalogStamp(env.CLAUDE_CONFIG_DIR), files: [command.path, join(dirname(command.path), 'package.json'), join(env.CLAUDE_CONFIG_DIR!, '.credentials.json')].map(fileStamp), cwd: resolve(cwd), env })).digest('hex');
     const checked = await checks.get(key, async () => {
     const version = await collectCommand(command, ['--version'], env, cwd);
     if (version.code !== 0) throw new Error('Claude CLI 版本检查失败。');
@@ -424,11 +424,15 @@ export class ClaudeAdapter implements Adapter {
       if(info.auth==='api'){info.detail=`Claude API Key 本地认证配置已确认；当前使用${claudeApiDestination(env)}，按 API 用量计费，订阅额度不适用。未发送模型请求，密钥有效性和模型可用性待实际任务验证。`;info.quota={accountUsage:null};return info;}
       info.detail = (checked.status.authMethod === 'oauth_token' ? '已用长期令牌确认订阅登录，不需要定期续期。' : '已确认 claude.ai 订阅认证。') + (this.permissions(settings).fileScope === 'any' ? '非受限模式原生加载项目约定和 HiveLab 合屋 独立目录中的用户设置。' : '保留受限设置；HiveLab 合屋 显式加载工作目录的 CLAUDE.md 与 .claude/CLAUDE.md，不自动加载父目录、嵌套规则或 @ 导入。') + '补充要求排到下一轮。';
       // Quota availability is independent of authentication; a failed fetch must not disconnect Claude.
-      const login = join(env.CLAUDE_CONFIG_DIR!, '.credentials.json'), before = JSON.stringify(fileStamp(login));
+      const login = join(env.CLAUDE_CONFIG_DIR!, '.credentials.json'), before = JSON.stringify(fileStamp(login)), catalog = claudeCatalogStamp(env.CLAUDE_CONFIG_DIR);
       let usage;try{usage=await claudeAccountUsage(command,env,cwd);}catch{}
       info.quota={accountUsage:usage?.usage??null};info.quotaCheckedAt=usage?.checkedAt??new Date().toISOString();
       // The CLI renews its login when it is about to expire, and drops it when renewal fails; confirm a changed login again.
       if (JSON.stringify(fileStamp(login)) !== before) requireClaudeSubscription((await this.check(command, env, cwd, false, true)).status);
+      if (catalog !== claudeCatalogStamp(env.CLAUDE_CONFIG_DIR)) {
+        const refreshed = await readClaudeModels(command, env, cwd).catch(() => []);
+        if (refreshed.length) { info.modelOptions = refreshed; info.configuration.effort = 'reported'; }
+      }
     } catch (cause) { info.available = false; info.detail = errorText(cause); info.auth = /尚未保存|订阅登录|未确认所选 API Key/.test(info.detail) ? 'none' : /api_key/.test(info.detail) ? 'api' : 'unknown';if(info.auth==='none'||info.auth==='api'){info.quota={accountUsage:null};info.quotaCheckedAt=new Date().toISOString();} }
     return info;
   }

@@ -3,7 +3,7 @@
 :where(button,[role="button"],summary,a.button,input[type="button"],input[type="submit"],input[type="reset"]){border-radius:var(--r-sm)}
 :root :is(button,[role="button"],summary,a.button,input[type="button"],input[type="submit"],input[type="reset"]):not(.action-card-main,:disabled):not([aria-disabled="true"]):focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
 /* Independent panes, swatches and filled actions retain their own feedback. */
-:root :is(button,[role="button"],summary,a.button,input[type="button"],input[type="submit"],input[type="reset"]):not(.action-card-main,.glass-action,.room .md-file-link,.swatch,.button.primary,.danger-solid,.attention-bubble,.standee-chat,.generated-image-button,.generated-image-preview,[data-liquid-surface]):not(:disabled):not([aria-disabled="true"]):hover{background-color:color-mix(in srgb,currentColor 8%,transparent)}
+:root :is(button,[role="button"],summary,a.button,input[type="button"],input[type="submit"],input[type="reset"]):not(.action-card-main,.glass-action,.room .md-file-link,.swatch,.button.primary,.danger-solid,.attention-bubble,.standee-chat,.generated-image-button,.generated-image-preview,.subagent-node-open,.subagent-popover-primary,[data-liquid-surface]):not(:disabled):not([aria-disabled="true"]):hover{background-color:color-mix(in srgb,currentColor 8%,transparent)}
 
 :root :is(.glass-action,.room .md-file-link){
  --control-glass-opacity:var(--control-context-opacity,var(--glass-menu-opacity,74%));

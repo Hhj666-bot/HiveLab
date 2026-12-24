@@ -45,7 +45,8 @@ export class DeepseekAdapter implements Adapter {
     this.dispatcher=ctx.settings.networkMode==='proxy'?new ProxyAgent(validateProxyUrl(ctx.settings.proxyUrl).toString()):new Agent();
     try {
     const historyDirectory=path.join(this.dataDirectory,this.transport?.historyDirectory??'api-history'); await mkdir(historyDirectory,{recursive:true});
-    const historyFile=path.join(historyDirectory,`${ctx.session.id}.json`);
+    // A subagent's session id carries a colon, which Windows reads as a stream name; ordinary ids are unchanged.
+    const historyFile=path.join(historyDirectory,`${ctx.session.id.replace(/[^\w.-]/g,'_')}.json`);
     let messages:Message[]=[];
     try{messages=JSON.parse(await readFile(historyFile,'utf8'));}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw new Error(`${name} 本地历史无法读取；未发送新请求，请先核对会话记录。`);}
     if(!Array.isArray(messages))throw new Error(`${name} 本地历史格式异常；未发送新请求，请先核对会话记录。`);

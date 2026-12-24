@@ -27,7 +27,7 @@ export interface RoomSurface {title:string;hint:string;readOnly?:boolean;active?
 export interface PersonalRoomChat {
   kind:'desk'|'report'; memberId:string; title:string; hint:string;
   headerActions?:ReactNode; composerControls?:(room:RoomData)=>ReactNode;
-  /** Report pages have no topics; this row takes the topic bar's place (e.g. the member switcher). */
+  /** This row takes the topic bar's place: the report's member switcher, or a 合作 conversation that stays on one topic. */
   subbar?:ReactNode;
   renderMessage?:(message:RoomMessage)=>ReactNode|undefined;
   messageActions?:(message:RoomMessage,messages:RoomMessage[])=>ReactNode;

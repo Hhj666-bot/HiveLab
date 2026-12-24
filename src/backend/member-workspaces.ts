@@ -6,7 +6,7 @@ import type { Store } from './store';
 import type { Attachment, MemberProfile, Project, RoomHistory, RoomId, RoomMessage, RoomState, RoomSummary, RoomThread, Run, Session, Snapshot } from '../shared/types';
 import type { DeskFolder, DeskTopic, MemberWork, PersonalRoom, PersonalRoomData } from '../shared/member-workspaces';
 import type { StorageTopic } from '../shared/storage';
-import { isWorkProject } from '../shared/member-workspaces';
+import {isWorkProject,collabRoomId,isCollabRoom,topicRoomId} from '../shared/member-workspaces';
 import { isConversationSession } from '../shared/session-classification';
 import { roomMarkdown } from '../shared/room';
 import { ProjectWorkbench } from './project-workbench';
@@ -52,6 +52,7 @@ export class MemberWorkspaces {
     this.files=new DeskFiles(store,host.fileOperation);
     this.workbench=new ProjectWorkbench(store);
     for(const member of store.members())this.ensureMember(member.id);
+    this.moveCollabTopics();
     this.refresh();
   }
   /** Only an ID-derived managed child may be created or removed; junctions are never followed. */
@@ -75,6 +76,48 @@ export class MemberWorkspaces {
     this.view(this.room(id));
     return id;
   }
+  /** The member's 合作 room, created on first use; it starts in the folder the desk is showing. */
+  ensureCollab(memberId:string){
+    const desk=this.ensureMember(memberId),id=collabRoomId(memberId);
+    if(!this.store.get<PersonalRoom>('personal_rooms',id)){
+      this.store.put('personal_rooms',id,{id,kind:'desk',memberId,createdAt:now(),collab:true} satisfies PersonalRoom);
+      this.store.put('desk_views',id,this.view(this.room(desk)));
+      this.store.put('room_states',id,{roomId:id,active:false,mode:'chat'});
+    }
+    return id;
+  }
+  /** Shows one 合作 topic in its room: the room follows the topic's folder and makes it current. The desk is untouched. */
+  openCollab(sessionId:string){
+    const link=this.store.get<{id:string}>('desk_session_links',sessionId),topic=link&&this.store.get<DeskTopic>('desk_topics',link.id);
+    if(!topic||topic.deletedAt||!isCollabRoom(topic.roomId))throw new Error('这个合作已经删除或不是合作话题');
+    const room=this.room(topicRoomId(topic)),folder=folderPath(topic.directory);
+    if(this.view(room).key!==folder.key)this.store.put('desk_views',room.id,folder);
+    const old=this.store.get<{id:string}>('room_cursors',room.id)?.id;
+    if(old!==topic.id){
+      const current=old?this.store.get<RoomThread>('room_threads',old):undefined,thread=this.store.get<RoomThread>('room_threads',topic.id);
+      this.store.transaction(()=>{
+        if(current)this.store.put('room_threads',current.id,{...current,archivedAt:now()});
+        if(thread)this.store.put('room_threads',thread.id,{...thread,archivedAt:undefined});
+        this.remember(room,topic.id);this.bump(room.id);
+      });
+    }
+    this.host.changed();return {roomId:room.id,threadId:topic.id};
+  }
+  /** 合作 topics made before collab rooms lived on the commander's desk; move them out and give the desk its own
+   *  topic back. Messages follow their thread, so only the thread and topic records change. */
+  private moveCollabTopics(){
+    for(const topic of this.store.list<DeskTopic>('desk_topics').filter(t=>!t.deletedAt&&!t.roomId)){
+      if(!this.store.get<Session>('sessions',topic.sessionId)?.coordinator||!this.store.members().some(m=>m.id===topic.memberId))continue;
+      const desk:RoomId=`desk:${topic.memberId}`,target=this.ensureCollab(topic.memberId),thread=this.store.get<RoomThread>('room_threads',topic.id);
+      this.store.transaction(()=>{
+        if(thread)this.store.put('room_threads',thread.id,{...thread,roomId:target});
+        this.store.put('desk_topics',topic.id,{...topic,roomId:target});
+        if(this.store.get<{id:string}>('room_cursors',desk)?.id===topic.id)this.store.delete('room_cursors',desk);
+        this.store.deleteEntitiesWhere('desk_folder_cursors',value=>(value as {id:string}).id===topic.id);
+      });
+      this.restoreCursor(this.room(desk));this.bump(desk);
+    }
+  }
   private member(id:string){const member=this.store.members().find(m=>m.id===id);if(!member)throw new Error('这位成员已不在团队中，历史记录仍可阅读');return member;}
   private room(id:RoomId){const room=this.store.get<PersonalRoom>('personal_rooms',id);if(!room)throw new Error('个人聊天不存在');return room;}
   private view(room:PersonalRoom){
@@ -86,7 +129,7 @@ export class MemberWorkspaces {
   private threads(room:PersonalRoom){return this.store.roomThreads(room.id).filter(thread=>room.kind!=='desk'||this.topicInFolder(room,thread.id));}
   private topicInFolder(room:PersonalRoom,threadId:string){
     const topic=this.store.get<DeskTopic>('desk_topics',threadId);
-    return Boolean(topic&&!topic.deletedAt&&topic.memberId===room.memberId&&folderPath(topic.directory).key===this.view(room).key);
+    return Boolean(topic&&!topic.deletedAt&&topic.memberId===room.memberId&&topicRoomId(topic)===room.id&&folderPath(topic.directory).key===this.view(room).key);
   }
   private scopedThread(room:PersonalRoom,threadId:string){
     const thread=this.store.roomThread(threadId,room.id);
@@ -116,7 +159,7 @@ export class MemberWorkspaces {
     add(this.folder(room.memberId),'个人文件夹',true);
     for(const p of this.store.list<Project>('projects').filter(isWorkProject))add(p.directory,p.name);
     for(const f of this.store.list<{roomId:RoomId;directory:string}>('desk_folders').filter(f=>f.roomId===room.id))add(f.directory,path.basename(f.directory));
-    const topics=this.store.list<DeskTopic>('desk_topics').filter(t=>t.memberId===room.memberId&&!t.deletedAt);
+    const topics=this.store.list<DeskTopic>('desk_topics').filter(t=>t.memberId===room.memberId&&topicRoomId(t)===room.id&&!t.deletedAt);
     for(const t of topics)add(t.directory,path.basename(t.directory));
     add(this.view(room).directory,path.basename(this.view(room).directory));
     const pendingIds=new Set(this.store.list<{runId:string;state:string}>('approvals').filter(a=>a.state==='pending').map(a=>a.runId));
@@ -161,7 +204,7 @@ export class MemberWorkspaces {
     for(const topic of this.store.list<DeskTopic>('desk_topics').filter(t=>!t.deletedAt)){
       const session=this.store.get<Session>('sessions',topic.sessionId),project=session&&this.store.get<Project>('projects',session.projectId);
       if(!session||isConversationSession(session,runs)&&project?.kind!=='lounge')continue;
-      const roomId:RoomId=`desk:${topic.memberId}`;
+      const roomId=topicRoomId(topic);
       this.store.clearRoomThread(topic.id,roomId);this.store.delete('room_threads',topic.id);this.store.delete('desk_topics',topic.id);this.store.delete('desk_session_links',topic.sessionId);
       this.store.deleteEntitiesWhere('desk_folder_cursors',value=>(value as {id:string}).id===topic.id);this.bump(roomId);
     }
@@ -196,7 +239,7 @@ export class MemberWorkspaces {
     const runs=this.store.list<Run>('runs').filter(r=>r.sessionId===session.id).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
     const signature=digest([this.store.eventWatermark(session.id),session.title,runs]);
     if(this.projected.get(topic.id)===signature)return;this.projected.set(topic.id,signature);
-    const roomId:RoomId=`desk:${topic.memberId}`,thread=this.store.get<RoomThread>('room_threads',topic.id);
+    const roomId=topicRoomId(topic),thread=this.store.get<RoomThread>('room_threads',topic.id);
     if(!thread)return;
     const cleared=this.store.get<{runIds:string[]}>('desk_cleared',topic.id)?.runIds??[];
     const events=this.store.listEvents(session.id);
@@ -266,14 +309,14 @@ export class MemberWorkspaces {
     return this.store.list<DeskTopic>('desk_topics').filter(topic=>topic.memberId===memberId&&!topic.deletedAt).flatMap(topic=>{
       const thread=this.store.get<RoomThread>('room_threads',topic.id);if(!thread)return [];
       const session=this.store.get<Session>('sessions',topic.sessionId);
-      return [{id:topic.id,title:thread.title,messages:this.store.allRoomMessages(topic.id,roomId).length,directory:topic.directory,current:cursor===topic.id,updatedAt:session?.updatedAt??thread.createdAt}];
+      return [{id:topic.id,title:thread.title,messages:this.store.allRoomMessages(topic.id,topicRoomId(topic)).length,directory:topic.directory,current:cursor===topic.id,updatedAt:session?.updatedAt??thread.createdAt}];
     }).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
   }
   /** Delete a desk topic from any folder: its chat record and native session go, its work files stay. */
   async deleteTopic(memberId:string,threadId:string,deleteFiles=false){
-    const roomId:RoomId=`desk:${memberId}`,room=this.room(roomId);this.idle(roomId);
     const topic=this.store.get<DeskTopic>('desk_topics',threadId);
     if(!topic||topic.memberId!==memberId||topic.deletedAt)throw new Error('话题不存在或已删除');
+    const roomId=topicRoomId(topic),room=this.room(roomId);this.idle(roomId);
     if(this.compressions.get(roomId)?.threadId===threadId)throw new Error('请先停止这个话题的压缩');
     this.deleting.add(roomId);
     try{
@@ -319,7 +362,7 @@ export class MemberWorkspaces {
       const current=this.current(room),state=this.store.roomState(room.id),topic=current&&this.store.get<DeskTopic>('desk_topics',current.id);
       const threads=this.store.roomThreads(room.id);
       const unread=threads.some(t=>this.unread(room.id,t.id));
-      const topicSessions=new Set(topics.filter(t=>t.memberId===room.memberId&&!t.deletedAt).map(t=>t.sessionId));
+      const topicSessions=new Set(topics.filter(t=>t.memberId===room.memberId&&topicRoomId(t)===room.id&&!t.deletedAt).map(t=>t.sessionId));
       const reportRunIds=room.kind==='report'?this.executionScope(room.projectId!,room.memberId,data).runIds:new Set<string>();
       const pending=data.runs.some(r=>pendingIds.has(r.id)&&(room.kind==='desk'?topicSessions.has(r.sessionId):data.sessions.get(r.sessionId)?.roomId===room.id||reportRunIds.has(r.id)));
       return {roomId:room.id,kind:room.kind,memberId:room.memberId,projectId:room.projectId,revision:state.revision??0,currentThreadId:current?.id??'',state,unread,pending,...(topic?{sessionId:topic.sessionId}:{}),...(room.kind==='desk'?{folder:this.view(room).directory,folderKey:this.view(room).key}:{})};
@@ -343,7 +386,7 @@ export class MemberWorkspaces {
     const session={...created,autoTitle:!String(p.title??'').trim(),...(direct?{workspace:this.files.create(member.id,created),workspaceKind:'original' as const,deskWorkspace:true}:{})};
     this.store.put('sessions',session.id,session);
     // createSession may broadcast and migrate it before returning; use the same deterministic mapping.
-    const id=`desk-topic-${session.id}`,topic:DeskTopic={id,memberId:member.id,sessionId:session.id,directory,direct};
+    const id=`desk-topic-${session.id}`,topic:DeskTopic={id,memberId:member.id,sessionId:session.id,directory,direct,...(room.id!==`desk:${member.id}`?{roomId:room.id}:{})};
     this.store.transaction(()=>{
       if(previous)this.store.put('room_threads',previous.id,{...previous,archivedAt:now()});
       this.store.put('desk_topics',id,topic);this.store.put('desk_session_links',session.id,{id});
@@ -422,7 +465,7 @@ export class MemberWorkspaces {
   sessionRemoved(sessionId:string){
     const link=this.store.get<{id:string}>('desk_session_links',sessionId),topic=link&&this.store.get<DeskTopic>('desk_topics',link.id);
     if(!topic)return;
-    const roomId:RoomId=`desk:${topic.memberId}`;
+    const roomId=topicRoomId(topic);
     this.store.clearRoomThread(topic.id,roomId);this.store.delete('room_threads',topic.id);
     this.store.put('desk_topics',topic.id,{...topic,deletedAt:now()});
     this.store.deleteEntitiesWhere('desk_folder_cursors',value=>(value as {id:string}).id===topic.id);

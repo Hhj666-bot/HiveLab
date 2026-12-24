@@ -5,6 +5,7 @@ import App from './App';
 import { ErrorBoundary, reportRenderError } from './ErrorBoundary';
 import {FilePreviewProvider} from './preview-context';
 import {SubagentPanelProvider} from './subagent-panel';
+import {ToolDockProvider} from './tool-dock';
 import {LiquidGlassAppearance} from './liquid-glass';
 import {AdaptiveTextAppearance,warmAdaptiveTextCache} from './adaptive-text';
 import {warmHomeBackground} from './home-background';
@@ -21,6 +22,6 @@ window.addEventListener('unhandledrejection', event => reportRenderError(t("后�
 
 // The tree is created here, so a language switch re-renders every page with the new words
 // while keeping open dialogs, drafts and scroll positions.
-function Root(){useLanguage();return <ErrorBoundary area={t("HiveLab 合屋 界面")} fullPage><LiquidGlassAppearance/><AdaptiveTextAppearance/><FilePreviewProvider><SubagentPanelProvider><App /></SubagentPanelProvider></FilePreviewProvider></ErrorBoundary>;}
+function Root(){useLanguage();return <ErrorBoundary area={t("HiveLab 合屋 界面")} fullPage><LiquidGlassAppearance/><AdaptiveTextAppearance/><FilePreviewProvider><SubagentPanelProvider><ToolDockProvider><App /></ToolDockProvider></SubagentPanelProvider></FilePreviewProvider></ErrorBoundary>;}
 
 void Promise.all([warmAdaptiveTextCache(),warmHomeBackground()]).finally(()=>createRoot(document.getElementById('root')!).render(<React.StrictMode><Root/></React.StrictMode>));

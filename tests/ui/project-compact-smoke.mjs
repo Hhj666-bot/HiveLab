@@ -53,7 +53,7 @@ try{
  await page.getByRole('textbox',{name:'在会议室里说话',exact:true}).fill('@DS 进度如何');
  assert.ok(await page.locator('.room-work-intent').evaluate(n=>{const s=getComputedStyle(n);return parseFloat(s.paddingLeft)>=12&&parseFloat(s.paddingTop)>=8;}));
  assert.ok(await page.locator('.project-stage .flow-member').evaluate(n=>{const r=n.getBoundingClientRect(),p=n.parentElement.getBoundingClientRect();return Math.abs(r.y+r.height/2-p.y-p.height/2)<1;}));
- await page.getByRole('button',{name:'打开文件预览',exact:true}).click();
+ await page.getByRole('button',{name:'打开工具栏',exact:true}).click();
  await expect(page.locator('[data-drawer-moving]')).toHaveCount(0);
  for(const width of [1800,1400,1100]){
   await page.setViewportSize({width,height:1100});

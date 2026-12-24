@@ -4,7 +4,7 @@ import { type RunExecutionActive } from "./run-execution";
 import { newCompatibility, withCompatibility, currentIdentity } from "./compatibility";
 import type { CompatibilityReport, ExecutorIdentity } from "../shared/compatibility";
 import { newerVersion, type MemberVersionUse } from "../shared/member-versions";
-import type { CatalogId } from "../shared/executor-catalog";
+import { catalogEntry, type CatalogId } from "../shared/executor-catalog";
 import { memberVersionUseKey, sameMemberProgram } from "./member-version-status";
 import { requestedConfig } from "../shared/executor-config";
 import { createHash } from "node:crypto";
@@ -28,6 +28,7 @@ import { buildEnvironment, redact } from "./security";
 import { extractVersion, isVerified, latestVersion } from "./member-versions";
 import { fileStamp } from "./runtime-pool";
 import { ProjectFlowController } from "./project-flow";
+import { claudeCatalogStamp } from "./adapters/claude-models";
 import { claudeOAuthTokenConfigured } from "./adapters/claude";
 import type { EngineTiming } from "./engine-options";
 
@@ -38,6 +39,7 @@ export interface ProviderRegistryHost {
   readonly schedule: () => Promise<void>;
   readonly alive: boolean;
   readonly maintenance: boolean;
+  readonly invalidateRuntimes: (provider: ProviderId) => Promise<void>;
   readonly memberOperations: Set<string>;
   readonly adapter: (id: ProviderId) => Adapter;
   readonly broadcast: () => void;
@@ -54,6 +56,7 @@ export interface ProviderRegistryHost {
 }
 
 const now = () => new Date().toISOString();
+const MODEL_REFRESH_MS = 60 * 60_000, MODEL_RETRY_MS = 5 * 60_000;
 const UPDATE_CHECK_DELAY_MS = 60_000,
   UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60_000,
   UPDATE_CHECK_RETRY_MS = 30 * 60_000;
@@ -69,6 +72,7 @@ export class ProviderRegistry {
     this.updateCheckTimer = undefined;
     for (const id of this.probeRetries.keys()) this.cancelProbeRetry(id);
     this.deferredProbeRetries.clear();
+    this.modelReads.clear();
   }
 
   providers: ProviderInfo[] = [];
@@ -82,6 +86,9 @@ export class ProviderRegistry {
   providerChecks = new Map<string, Promise<ProviderInfo>>();
 
   balanceRevision = 0;
+
+  // A reply can confirm authentication, but it does not renew the model list.
+  private modelReads = new Map<ProviderId, { stamp: string; next: number; retry?: number }>();
 
   private accountRefreshTimer?: NodeJS.Timeout;
 
@@ -169,6 +176,7 @@ export class ProviderRegistry {
     if (this.accountRefreshTimer || !this.host.alive) return;
     this.accountRefreshTimer = setInterval(() => {
       if (!this.host.alive || this.host.maintenance) return;
+      void this.refreshModelOptions().catch(() => {});
       const targets = accountRefreshTargets(
         this.host.store.members(),
         this.host.store.executors(),
@@ -488,6 +496,49 @@ export class ProviderRegistry {
     }
   }
 
+  private catalogStamp(info: ProviderInfo) {
+    if (!info.authDirectory) return "";
+    if (info.id === "codex") return JSON.stringify(fileStamp(path.join(info.authDirectory, "models_cache.json")));
+    return this.catalogIdOf(info.id) === "claude" ? claudeCatalogStamp(info.authDirectory) : "";
+  }
+
+  private reportedModels(info: ProviderInfo) {
+    return !!info.modelOptions?.length &&
+      !(this.catalogIdOf(info.id) === "claude" && info.configuration?.effort === "unreported");
+  }
+
+  /** Recheck one idle connection per tick. Native file changes can trigger an earlier check. */
+  async refreshModelOptions(only?: ProviderId) {
+    if (!this.host.alive || this.host.maintenance) return;
+    for (const info of this.providers) {
+      const id = info.id, previous = this.modelReads.get(id);
+      if ((only && id !== only) || !previous || !info.available || info.stale ||
+          this.host.memberOperations.has(id) || this.compatibilityQueues.has(id) ||
+          [...this.host.active.values()].some(active => active.ctx.run.provider === id)) continue;
+      const time = Date.now();
+      if ((previous.retry ?? 0) > time || (previous.next > time && previous.stamp === this.catalogStamp(info))) continue;
+      const settings = this.host.settings, revision = this.probeRevisions.get(id);
+      previous.retry = time + MODEL_RETRY_MS;
+      const result = await this.inspectProvider(id, settings, "configuration");
+      if (!this.host.alive || this.host.maintenance || this.host.settings !== settings ||
+          this.probeRevisions.get(id) !== revision || this.modelReads.get(id) !== previous ||
+          this.host.memberOperations.has(id) || !this.providers.includes(info)) return;
+      // A transient failure must not sign the member out or discard a working picker.
+      if (!result.available || !this.reportedModels(result)) return;
+      this.modelReads.set(id, { stamp: this.catalogStamp(info), next: Date.now() + MODEL_REFRESH_MS });
+      if (JSON.stringify(info.modelOptions) === JSON.stringify(result.modelOptions) &&
+          JSON.stringify(info.configuration) === JSON.stringify(result.configuration)) {
+        return;
+      }
+      const updated = { ...info, modelOptions: result.modelOptions, configuration: result.configuration, checkedAt: now() };
+      this.providers[this.providers.indexOf(info)] = updated;
+      this.host.store.put("providers", id, updated);
+      this.host.broadcast();
+      await this.host.invalidateRuntimes(id);
+      return;
+    }
+  }
+
   publishProvider(info: ProviderInfo) {
     info = this.withUpdate({
       ...info,
@@ -503,6 +554,12 @@ export class ProviderRegistry {
         "probe",
       );
     const index = this.providers.findIndex((x) => x.id === info.id);
+    if (!info.available || info.stale) this.modelReads.delete(info.id);
+    else if (info.configuration?.model !== false && info.id !== "deepseek" &&
+             (index < 0 || info.modelOptions !== this.providers[index].modelOptions || !this.modelReads.has(info.id))) {
+      const delay = info.connectionCheck?.source === "run" ? 0 : this.reportedModels(info) ? MODEL_REFRESH_MS : MODEL_RETRY_MS;
+      this.modelReads.set(info.id, { stamp: this.catalogStamp(info), next: Date.now() + delay });
+    }
     if (index < 0) this.providers.push(info);
     else this.providers[index] = info;
     this.host.store.put("providers", info.id, info);
@@ -513,6 +570,20 @@ export class ProviderRegistry {
     clearTimeout(this.probeRetries.get(id));
     this.probeRetries.delete(id);
     this.deferredProbeRetries.delete(id);
+  }
+
+  /** A confirmed reply proves the connection is signed in, even when an earlier check failed and left the sign-in unknown. */
+  private confirmedAcpAuth(info: ProviderInfo): ProviderInfo["auth"] {
+    if (info.auth === "account" || info.auth === "subscription" || info.auth === "api") return info.auth;
+    const executor = this.host.store.get<AcpExecutor>("executors", info.id);
+    let kind: string | undefined;
+    try {
+      if (executor?.catalogId)
+        kind = catalogEntry(executor.catalogId).authentication.find((item) => item.id === executor.authentication)?.kind;
+    } catch {
+      // A manually added connection has no catalog entry; its working session means an account sign-in.
+    }
+    return kind === "api" ? "api" : "account";
   }
 
   async confirmProvider(ctx: AdapterContext) {
@@ -581,11 +652,15 @@ export class ProviderRegistry {
             ? "subscription"
             : info.id === "dsh"
               ? "account"
-              : info.auth,
+              : isAcpId(info.id)
+                ? this.confirmedAcpAuth(info)
+                : info.auth,
       checkedAt: now(),
       detail: "本轮已收到并核对成员回复，连接已确认。",
       connectionCheck: { source: "run", runId: run.id },
     });
+    // Run cleanup releases the active slot before this callback.
+    if (this.accountRefreshTimer) setImmediate(() => void this.refreshModelOptions(info.id).catch(() => {}));
   }
 
   loginLost(id: ProviderId) {

@@ -1,0 +1,54 @@
+/* 合作: a quiet setup card and a list of collaborations; every state change keeps a short colour transition. */
+.collab-page{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;height:100%;overflow:hidden}
+.collab-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:14px 18px 22px;max-width:860px;width:100%;margin:0 auto;box-sizing:border-box}
+.collab-card{padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.collab-card>h2{margin:0 0 10px;font-size:var(--fs-md,15px);font-weight:600}
+.collab-field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.collab-label{font-size:var(--fs-sm);color:var(--ink-3)}
+.collab-note{color:var(--ink-3);font-size:var(--fs-sm)}
+.collab-options{display:flex;flex-wrap:wrap;gap:8px}
+.collab-option{display:inline-flex;align-items:center;gap:8px;min-width:0;padding:6px 12px 6px 8px;border:1px solid var(--line);border-radius:var(--r-md);background:transparent;color:inherit;cursor:pointer;text-align:left;
+ transition:border-color var(--motion-fast) var(--ease-out),background-color var(--motion-fast) var(--ease-out),color var(--motion-fast) var(--ease-out),opacity var(--motion-fast) var(--ease-out)}
+.collab-option>span{display:flex;flex-direction:column;min-width:0}
+.collab-option strong{font-weight:600;font-size:var(--fs-sm)}
+.collab-option small{color:var(--ink-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.collab-option:hover:not(:disabled){border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+.collab-option.selected{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.collab-option:disabled{opacity:.5;cursor:not-allowed}
+.collab-check{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid var(--line);border-radius:4px;color:var(--brand-ink);
+ transition:background-color var(--motion-fast) var(--ease-out),border-color var(--motion-fast) var(--ease-out)}
+.collab-option.selected .collab-check{background:var(--brand);border-color:var(--brand)}
+.collab-title{max-width:360px;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-sm,8px);background:transparent;color:inherit;font:inherit;
+ transition:border-color var(--motion-fast) var(--ease-out)}
+.collab-title:focus{outline:none;border-color:var(--brand)}
+.collab-actions{display:flex;align-items:center;gap:10px}
+.collab-actions>small{color:var(--ink-3);font-size:var(--fs-sm)}
+.collab-error{margin:0 0 10px;color:var(--bad);font-size:var(--fs-sm)}
+.collab-empty{margin:0;color:var(--ink-3);font-size:var(--fs-sm)}
+.collab-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.collab-row{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-md)}
+.collab-row-main{display:flex;align-items:center;gap:10px;min-width:0;width:100%;padding:2px;border:0;background:transparent;color:inherit;cursor:pointer;text-align:left;border-radius:var(--r-sm,8px);
+ transition:background-color var(--motion-fast) var(--ease-out)}
+.collab-row-main:hover{background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.collab-row-text{display:flex;flex-direction:column;flex:1;min-width:0}
+.collab-row-text strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.collab-row-text small{color:var(--ink-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.collab-row-executors{display:flex;flex-wrap:wrap;gap:6px;padding-left:38px}
+.collab-chip{padding:2px 9px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--ink-3);font-size:12px;cursor:pointer;
+ transition:border-color var(--motion-fast) var(--ease-out),background-color var(--motion-fast) var(--ease-out),color var(--motion-fast) var(--ease-out)}
+.collab-chip.selected{border-color:var(--brand);color:var(--ink-2);background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.collab-chip.offline{border-style:dashed}
+.collab-chip:disabled{cursor:not-allowed}
+/* The conversation with the commander: the desk chat without its topic bar, and a quiet row above it. */
+.collab-chat-page>.room{flex:1;min-height:0}
+.collab-chat-bar{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.collab-chat-crew{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;color:var(--ink-3);font-size:var(--fs-sm)}
+.collab-switching{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--ink-3);font-size:var(--fs-sm)}
+.collab-switching>p{margin:0}
+
+/* Liquid glass: each card is one pane of the toolbar material, its fill set by 菜单透明度 (--glass-menu-opacity);
+   options, rows, chips and the field inside share that pane instead of stacking another fill or blur. */
+:root[data-liquid-glass=true] .collab-card{background:color-mix(in srgb,var(--navigation-tint,var(--bg)) var(--glass-menu-opacity,74%),transparent);background-image:none;backdrop-filter:var(--liquid-refraction,var(--glass-refraction-default)) var(--navigation-filter);border-color:var(--glass-rim);box-shadow:none;color:var(--navigation-ink,var(--ink))}
+:root[data-liquid-glass=true] .collab-card :is(.collab-option,.collab-row,.collab-chip,.collab-title){background-color:transparent;background-image:none;backdrop-filter:none;box-shadow:none;border-color:var(--glass-rim)}
+:root[data-liquid-glass=true] .collab-card :is(.collab-option,.collab-chip).selected{border-color:var(--brand);background-color:color-mix(in srgb,var(--brand) 16%,transparent)}
+:root[data-liquid-glass=true] .collab-card :is(.collab-label,.collab-note,.collab-empty,.collab-actions>small,.collab-row-text small){color:color-mix(in srgb,var(--navigation-ink,var(--ink)) 72%,transparent)}

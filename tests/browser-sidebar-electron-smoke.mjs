@@ -33,7 +33,7 @@ try{
  const page=await app.firstWindow();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
  await expect.poll(()=>page.evaluate(()=>window.hivelab.invoke('snapshot').then(s=>s.backendReady)),{timeout:30000}).toBe(true);
  await page.getByRole('button',{name:'茶歇室',exact:true}).click();const link=page.getByRole('link',{name:'网页测试',exact:true});await expect(link).toBeVisible();const appUrl=page.url();
- await link.click();const panel=page.getByRole('complementary',{name:'网页浏览器侧栏',exact:true});await expect(panel).toBeVisible();
+ await link.click();const panel=page.getByRole('complementary',{name:'工具栏',exact:true});await expect(panel.getByRole('tab',{name:'浏览器',exact:true})).toHaveAttribute('aria-selected','true');await expect(panel).toBeVisible();
  await expect.poll(async()=>(await nativeState())?.title).toBe('侧栏第一页');
  await expect.poll(async()=>(await nativeState())?.visible).toBe(true);
  assert.equal(page.url(),appUrl);
@@ -44,10 +44,10 @@ try{
  await app.evaluate(({webContents},id)=>webContents.fromId(id).executeJavaScript('document.querySelector("#next").click()',true),id);await expect.poll(async()=>(await nativeState())?.title).toBe('侧栏第二页');
  await panel.getByRole('button',{name:'网页后退',exact:true}).click();await expect.poll(async()=>(await nativeState())?.title).toBe('侧栏第一页');
  await panel.getByRole('button',{name:'网页前进',exact:true}).click();await expect.poll(async()=>(await nativeState())?.title).toBe('侧栏第二页');
- const resizer=page.getByRole('separator',{name:'浏览器侧栏宽度',exact:true}),before=(await nativeState()).bounds.width;await resizer.focus();await page.keyboard.press('ArrowLeft');await expect.poll(async()=>(await nativeState())?.bounds.width).toBeGreaterThan(before);
+ const resizer=page.getByRole('separator',{name:'工具栏宽度',exact:true}),before=(await nativeState()).bounds.width;await resizer.focus();await page.keyboard.press('ArrowLeft');await expect.poll(async()=>(await nativeState())?.bounds.width).toBeGreaterThan(before);
  await app.evaluate(({Menu,shell,dialog})=>{globalThis.webMenu=null;globalThis.webExternal=[];globalThis.webPicker=0;Menu.prototype.popup=function(){globalThis.webMenu=this;};shell.openExternal=async url=>{globalThis.webExternal.push(url);};dialog.showOpenDialog=async()=>{globalThis.webPicker++;return {canceled:true,filePaths:[]};};});
- await link.click({button:'right'});await expect.poll(()=>app.evaluate(()=>globalThis.webMenu?.items.length??0)).toBeGreaterThan(5);
- const labels=await app.evaluate(()=>globalThis.webMenu.items.map(i=>i.label));for(const label of ['在程序侧栏中打开','使用 Microsoft Edge 打开','使用 Google Chrome 打开','使用系统默认浏览器打开','选择其他浏览器…','复制链接'])assert.ok(labels.includes(label),label);
+ await link.click({button:'right'});await expect.poll(()=>app.evaluate(()=>globalThis.webMenu?.items.length??0)).toBeGreaterThan(4);
+ const labels=await app.evaluate(()=>globalThis.webMenu.items.map(i=>i.label));for(const label of ['在工具栏浏览器中打开','使用 Microsoft Edge 打开','使用系统默认浏览器打开','选择其他浏览器…','复制链接'])assert.ok(labels.includes(label),label);assert.ok(!labels.some(label=>/Chrome/.test(label)),'Edge is the only named outside browser');
  await app.evaluate(()=>globalThis.webMenu.items.find(i=>i.label==='使用系统默认浏览器打开').click());await expect.poll(()=>app.evaluate(()=>globalThis.webExternal.length)).toBe(1);assert.deepEqual(await app.evaluate(()=>globalThis.webExternal),[origin+'/one']);
  await app.evaluate(()=>globalThis.webMenu.items.find(i=>i.label==='选择其他浏览器…').click());await expect.poll(()=>app.evaluate(()=>globalThis.webPicker)).toBe(1);assert.equal(await app.evaluate(()=>globalThis.webExternal.length),1);
  for(const method of ['browser.open','link.open'])for(const url of ['file:///C:/Windows/notepad.exe','javascript:alert(1)','data:text/html,hello'])assert.match(await page.evaluate(({method,url})=>window.hivelab.invoke(method,{url}).then(()=>'',error=>error.message),{method,url}),/有效|只能打开/);
@@ -57,18 +57,18 @@ try{
  const surface=locator=>locator.evaluate(node=>{const s=getComputedStyle(node,'::before');return {background:s.backgroundColor,filter:s.backdropFilter.replace(/url\([^)]*\)\s*/g,''),radius:s.borderRadius,shadow:s.boxShadow};});
  await expect(panel).toHaveAttribute('data-liquid-surface','');await expect.poll(()=>panel.evaluate(n=>getComputedStyle(n).getPropertyValue('--workspace-preview-opacity'))).toBe('28%');const browserGlass=await surface(panel);assert.ok(browserGlass.filter.includes('blur('));
  await settings.getByRole('button',{name:'关闭对话框',exact:true}).click();await expect.poll(async()=>(await nativeState())?.visible).toBe(true);
- await page.getByRole('button',{name:'打开文件预览',exact:true}).click();await expect(panel).toHaveCount(0);await expect.poll(async()=>(await nativeState())?.visible).toBe(false);assert.deepEqual(await surface(page.locator('.file-preview-panel')),browserGlass);await page.getByRole('button',{name:'收起预览侧栏',exact:true}).click();
+ await panel.getByRole('button',{name:'打开工具',exact:true}).click();await panel.locator('.tool-launch').filter({hasText:'文件预览'}).click();await expect(panel.getByRole('tab',{name:'文件预览',exact:true})).toHaveAttribute('aria-selected','true');await expect.poll(async()=>(await nativeState())?.visible).toBe(false);assert.deepEqual(await surface(page.locator('.file-preview-panel')),browserGlass);await page.getByRole('button',{name:'收起工具栏',exact:true}).click();await expect(panel).toHaveCount(0);await expect.poll(async()=>(await nativeState())?.visible).toBe(false);
  await link.click();await expect(panel).toBeVisible();await expect.poll(async()=>(await nativeState())?.visible).toBe(true);
  await page.evaluate(url=>window.hivelab.invoke('browser.open',{url}),origin+'/retry');await expect(panel.getByRole('alert')).toContainText('网页加载失败');await expect(panel.getByRole('textbox',{name:'网页地址',exact:true})).toHaveValue(origin+'/retry');
  const failedRequests=retryRequests;failRetry=false;await page.evaluate(url=>window.hivelab.invoke('browser.open',{url}),origin+'/retry');await expect.poll(()=>retryRequests).toBeGreaterThan(failedRequests);await expect(panel.getByRole('alert')).toHaveCount(0);
  await page.setViewportSize({width:620,height:740});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  const shots=path.resolve('tests/ui/results');mkdirSync(shots,{recursive:true});await page.screenshot({path:path.join(shots,'browser-sidebar-shell.png')});
  const png=await app.evaluate(({webContents},id)=>webContents.fromId(id).capturePage().then(image=>image.toPNG().toString('base64')),id);writeFileSync(path.join(shots,'browser-sidebar-page.png'),Buffer.from(png,'base64'));
- await panel.getByRole('button',{name:'关闭网页侧栏',exact:true}).click();await expect(panel).toHaveCount(0);await expect.poll(async()=>(await nativeState())?.visible).toBe(false);
+ await panel.getByRole('button',{name:'关闭 浏览器',exact:true}).click();await expect(panel.getByRole('tab',{name:'浏览器',exact:true})).toHaveCount(0);await expect.poll(async()=>(await nativeState())?.visible).toBe(false);await page.getByRole('button',{name:'收起工具栏',exact:true}).click();await expect(panel).toHaveCount(0);
  await page.evaluate(async provider=>{await window.hivelab.invoke('provider.probe',{provider});await window.hivelab.invoke('desk.open',{memberId:'browser-member'});await window.hivelab.invoke('desk.topic',{memberId:'browser-member'});await window.hivelab.invoke('room.send',{roomId:'desk:browser-member',text:'使用应用侧栏打开离线测试网页。'});},browserExecutor);
  await expect(panel).toBeVisible();await expect.poll(async()=>(await nativeState())?.url,{timeout:25000}).toBe(origin+'/one');
  await expect.poll(()=>page.evaluate(()=>window.hivelab.invoke('snapshot').then(s=>s.runs.some(run=>run.provider==='acp-browserfixture'&&run.status==='ended'))),{timeout:25000}).toBe(true);
  await page.getByRole('button',{name:'删除提醒：浏览器测试成员 完成了',exact:true}).click();await expect.poll(async()=>(await nativeState())?.visible).toBe(true);
- await panel.getByRole('button',{name:'关闭网页侧栏',exact:true}).click();
- assert.deepEqual(errors,[]);console.log('PASS: real WebContentsView opens frame-denied pages; offline ACP agent discovers open_browser through the real MCP bridge and opens the native sidebar through the worker/main host service; back/forward, resizing, isolation, browser menus, overlay visibility, invalid protocols and narrow viewport. No real model requests or external browser launched.');
+ await panel.getByRole('button',{name:'关闭 浏览器',exact:true}).click();
+ assert.deepEqual(errors,[]);console.log('PASS: real WebContentsView opens frame-denied pages; offline ACP agent discovers open_browser through the real MCP bridge and opens the tool sidebar’s browser tab through the worker/main host service; back/forward, resizing, isolation, browser menus, overlay visibility, invalid protocols and narrow viewport. No real model requests or external browser launched.');
 }finally{await app.close();await new Promise(resolve=>server.close(resolve));cleanupTestEnvironment(directory,process.cwd());}

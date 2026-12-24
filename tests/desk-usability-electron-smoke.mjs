@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {unfoldSettings} from './helpers/settings-menu.mjs';
 import path from 'node:path';
-import {copyFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {_electron,expect} from '@playwright/test';
 import {enterWorkspace,openConnection} from './helpers/desktop-ready.mjs';
@@ -56,6 +56,40 @@ try{
   await page.evaluate(({roomId,threadId})=>window.hivelab.invoke('room.rename',{roomId,threadId,title:'手动保留的标题'}),created.at(-1));
   await send(page,'后续内容不会覆盖手动标题');assert.equal((await room(page,'desk:'+id)).threads.find(thread=>thread.id===current.currentThreadId).title,'手动保留的标题');
  }
+ // Delete a topic from its row without switching to it. The dialog still confirms the exact target.
+ const topicRoom='desk:m-desktwo',originalTopic=(await room(page,topicRoom)).currentThreadId;
+ const createTopic=title=>page.evaluate(({roomId,title})=>window.hivelab.invoke('room.archive',{roomId,title,inherit:false}),{roomId:topicRoom,title});
+ const archivedTopic=await createTopic('临时归档话题');
+ const archivedSession=(await room(page,topicRoom)).sessionId;
+ const workspace=(await snapshot(page)).sessions.find(session=>session.id===archivedSession).workspace;
+ const relativeWorkspace=path.relative(data,workspace);
+ assert.ok(relativeWorkspace&&!relativeWorkspace.startsWith('..')&&!path.isAbsolute(relativeWorkspace));
+ const workFile=path.join(workspace,'保留.txt');writeFileSync(workFile,'keep');
+ const currentTopic=await createTopic('临时当前话题');
+ const trigger=page.getByRole('combobox',{name:'话题记录',exact:true});
+ const topics=page.getByRole('dialog',{name:'话题记录',exact:true});
+ const confirmation=page.getByRole('dialog',{name:'删除会话',exact:true});
+ await expect(trigger).toContainText('临时当前话题');
+ await trigger.press('Enter');await expect(topics).toBeVisible();
+ await expect(topics.getByRole('button',{name:/^当前.*临时当前话题$/})).toBeFocused();
+ await page.keyboard.press('ArrowDown');await expect(topics.getByRole('button',{name:/^归档.*临时归档话题$/})).toBeFocused();
+ await page.keyboard.press('Tab');await expect(topics.getByRole('button',{name:'删除话题「临时归档话题」',exact:true})).toBeFocused();
+ await page.keyboard.press('Enter');await expect(confirmation).toContainText('删除「临时归档话题」？');
+ assert.equal((await room(page,topicRoom)).currentThreadId,currentTopic.id);
+ await confirmation.getByRole('button',{name:'取消',exact:true}).click();
+ assert.ok((await room(page,topicRoom)).threads.some(topic=>topic.id===archivedTopic.id));
+ await trigger.click();await topics.getByRole('button',{name:'删除话题「临时归档话题」',exact:true}).click();
+ await expect(confirmation.getByRole('checkbox')).not.toBeChecked();
+ await confirmation.getByRole('button',{name:'确认删除',exact:true}).click();
+ await expect(confirmation).toBeHidden();
+ const afterArchived=await room(page,topicRoom);
+ assert.equal(afterArchived.currentThreadId,currentTopic.id);
+ assert.ok(!afterArchived.threads.some(topic=>topic.id===archivedTopic.id));
+ assert.equal(readFileSync(workFile,'utf8'),'keep');
+ await trigger.click();await topics.getByRole('button',{name:'删除话题「临时当前话题」',exact:true}).click();
+ await confirmation.getByRole('button',{name:'确认删除',exact:true}).click();
+ await expect(confirmation).toBeHidden();await expect(trigger).toContainText('手动保留的标题');
+ assert.deepEqual((await room(page,topicRoom)).threads.map(topic=>topic.id),[originalTopic]);
  // Two desks with different pictures: the bubble and the page turn together, and the composer stays put.
  const turnTo=(name,back)=>page.evaluate(({name,back})=>new Promise(done=>{
   const frames=[],bubble=document.querySelector('.team-roster>.roster-bubble'),composer=()=>document.querySelector('.page-turn-live .room-composer')?.getBoundingClientRect().top;
@@ -114,7 +148,7 @@ try{
   document.querySelector(`[aria-label="${label}"]`).click();
   const tick=now=>{frames.push({moving:!!document.querySelector('[data-drawer-moving]'),layout:turn.clientWidth,composer:composer(),width:shape().width,height:shape().height,column:document.querySelector('.page-turn-live .room-message-content').getBoundingClientRect().width,refraction:refraction()});if(now-start<1000)requestAnimationFrame(tick);else done({fromLayout,frames,style:turn.getAttribute('style'),conversationStyle:document.querySelector('.preview-conversation').getAttribute('style'),root:document.documentElement.dataset.panelMoving,panels:document.querySelectorAll('.file-preview-panel').length});};requestAnimationFrame(tick);
  }),label);
- for(const [label,panels] of [['打开文件预览',1],['收起文件预览',0]]){
+ for(const [label,panels] of [['打开工具栏',1],['收起工具栏',0]]){
   const result=await drawer(label),moving=result.frames.filter(frame=>frame.moving);
   assert.ok(moving.length>6,'右侧栏不能瞬间收放');assert.ok(new Set(moving.map(frame=>frame.layout)).size>6,'右侧栏收放时聊天页面要逐帧调整宽度');
   assert.ok(result.frames.slice(1).every((frame,index)=>Math.abs(frame.layout-result.frames[index].layout)<140),'右侧栏收放时聊天页面宽度要连续变化');
@@ -175,5 +209,5 @@ try{
  assert.equal(await page.locator('.home-background video').count(),1);
  assert.deepEqual(await page.locator('.wallpaper-kept video').evaluate(node=>({paused:node.paused,shown:getComputedStyle(node.parentElement).visibility})),{paused:true,shown:'hidden'});
  if(env.HIVELAB_DESK_CAPTURE)await page.screenshot({path:env.HIVELAB_DESK_CAPTURE,fullPage:true,animations:'disabled'});
- assert.deepEqual(errors,[]);console.log('PASS: actual Electron; home right/left click; home/sidebar member-card editing, save and cancellation with a shared connection; direct topics and persistent titles; inline editor; foreground completion/approval/error reminders; no history replay; native background delivery and click navigation; notification redaction; isolated mock members only.');
+ assert.deepEqual(errors,[]);console.log('PASS: actual Electron; home right/left click; home/sidebar member-card editing, save and cancellation with a shared connection; direct topics, persistent titles, and deleting current and archived topics from their rows; inline editor; foreground completion/approval/error reminders; no history replay; native background delivery and click navigation; notification redaction; isolated mock members only.');
 }finally{await app?.close();}

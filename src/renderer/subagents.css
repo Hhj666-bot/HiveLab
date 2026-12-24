@@ -80,11 +80,11 @@
 :root[data-liquid-glass=true] .page-background .subagent-card .subagent-card-head{color:inherit}
 :root[data-liquid-glass=true] .subagent-sidebar{isolation:isolate;background:transparent;box-shadow:none;backdrop-filter:none;border-color:var(--glass-rim);--glass-reading-opacity:var(--workspace-preview-opacity,var(--glass-menu-opacity,74%))}
 :root[data-liquid-glass=true] .subagent-sidebar::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:color-mix(in srgb,var(--surface) var(--workspace-preview-opacity,45%),transparent);background-image:none;backdrop-filter:var(--liquid-refraction,var(--glass-refraction-default)) var(--liquid-finish)}
-:root[data-liquid-glass=true] .subagent-sidebar :is(.subagent-sidebar-heading,.subagent-tabs){background:rgb(255 255 255 / 5%);border-color:var(--glass-rim)}
-:root[data-liquid-glass=true] .subagent-sidebar :is(.subagent-back,.subagent-stop){background:transparent;border-color:var(--glass-rim)}
-:root[data-liquid-glass=true] .subagent-sidebar :is(.subagent-back,.subagent-stop):hover:not(:disabled){background:rgb(255 255 255 / 10%)}
-:root[data-liquid-glass=true] .subagent-sidebar :is(.subagent-task,.subagent-result){background:color-mix(in srgb,var(--surface) var(--glass-reading-opacity),transparent);border:1px solid var(--glass-rim)}
-:root[data-liquid-glass=true] .subagent-sidebar .subagent-entry{border-left-color:var(--glass-rim)}
+:root[data-liquid-glass=true] :is(.subagent-sidebar,.tool-dock) :is(.subagent-sidebar-heading,.subagent-tabs){background:rgb(255 255 255 / 5%);border-color:var(--glass-rim)}
+:root[data-liquid-glass=true] :is(.subagent-sidebar,.tool-dock) :is(.subagent-back,.subagent-stop){background:transparent;border-color:var(--glass-rim)}
+:root[data-liquid-glass=true] :is(.subagent-sidebar,.tool-dock) :is(.subagent-back,.subagent-stop):hover:not(:disabled){background:rgb(255 255 255 / 10%)}
+:root[data-liquid-glass=true] :is(.subagent-sidebar,.tool-dock) :is(.subagent-task,.subagent-result){background:color-mix(in srgb,var(--surface) var(--glass-reading-opacity),transparent);border:1px solid var(--glass-rim)}
+:root[data-liquid-glass=true] :is(.subagent-sidebar,.tool-dock) .subagent-entry{border-left-color:var(--glass-rim)}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
  :root .subagent-sidebar::before{display:none}
  :root .subagent-sidebar{background:var(--surface)!important}

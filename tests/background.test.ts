@@ -3,10 +3,44 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,writeFile,rm,truncate} from 'node:fs/promises';
 import path from 'node:path';
 import {BackgroundLibrary,MEDIA_LIMITS} from '../src/main/background-library';
-import {normalizeBackground,backgroundPage,pageRank} from '../src/shared/background';
+import {WALLPAPERS,displayBackground,pageWallpaper,normalizeBackground,backgroundPage,pageRank} from '../src/shared/background';
 import {softenStandeeMatte} from '../src/shared/standee-matte';
 
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=','base64');
+test('bundled wallpapers are available by page, with no home preset or arbitrary paths',async()=>{
+  assert.equal(pageWallpaper('home'),undefined);
+  assert.equal(pageWallpaper('desk:claude',{name:'Claude',executor:'claude'}),'Claude-Adult.png');
+  for(const preset of WALLPAPERS){
+    assert.ok((await readFile(path.join('public','wallpapers',preset))).length);
+    const saved=normalizeBackground({mode:'builtin',preset});
+    assert.equal(displayBackground(saved).media?.file,preset);
+  }
+  assert.equal(normalizeBackground({mode:'builtin',preset:'../anything.png'}).mode,'studio');
+});
+test('applying a wallpaper is atomic, preserves pane settings and shares only saved media',async()=>{
+  const root=await mkdtemp(path.join(process.env.TEMP!,'background-apply-')),library=new BackgroundLibrary(root);
+  try{
+    const source='desk:claude',targets=[source,'home','lounge','roundtable','collab','project:p','report:p:claude'];
+    const file=path.join(root,'art.png');await writeFile(file,png);
+    const custom=await library.import(file,'local','custom',source),home=await library.import(file);
+    await library.save({terminalTransparency:13,matte:false},'home');
+    const preset='Claude-Adult.png';
+    await library.apply({mode:'builtin',preset,dim:0.3,blur:4,fit:'cover'},source,targets);
+    const restart=new BackgroundLibrary(root);
+    for(const id of targets){
+      const p=await restart.get(id);
+      assert.equal(p.preset,preset);assert.equal(p.blur,4);assert.equal(p.dim,0.3);
+    }
+    const p=await restart.get('home');assert.equal(p.terminalTransparency,13);assert.equal(p.matte,false);assert.deepEqual(p.media,home.media);
+    await assert.rejects(library.apply({mode:'plain'},source,['home','../bad']),/页面标识/);
+    assert.equal((await restart.get('home')).preset,preset);
+    await library.apply({mode:'media',media:home.media,fit:'contain'},source,targets);
+    assert.deepEqual((await restart.get('home')).media,custom.media);
+    await library.save({mode:'plain'},source);
+    assert.equal((await restart.get('home')).mode,'media');
+    assert.equal((await restart.get('home')).fit,'contain');
+  }finally{await rm(root,{recursive:true,force:true});}
+});
 test('pane transparency accepts old preferences and clamps invalid values',()=>{
   assert.equal(normalizeBackground({}).respectReducedMotion,true);assert.equal(normalizeBackground({respectReducedMotion:false}).respectReducedMotion,false);
   assert.equal(normalizeBackground({dim:0.94}).dim,0.94);assert.equal(normalizeBackground({dim:1}).dim,0.95);
@@ -19,7 +53,7 @@ test('each page, desk, project and report persists independently across restart 
   try{
     await mkdir(library.folder);await writeFile(path.join(library.folder,'preferences.json'),JSON.stringify({mode:'studio',dim:0.5,blur:2}));
     assert.equal((await library.get('home')).dim,0.5);assert.equal((await library.get('desk:sol')).mode,'plain');
-    const ids=['home','lounge','roundtable',backgroundPage('desk','','sol'),backgroundPage('desk','','astra'),backgroundPage('project','one'),backgroundPage('project','two'),backgroundPage('reports','one','sol'),backgroundPage('reports','one','astra')];
+    const ids=['home','lounge','roundtable',backgroundPage('desk','','sol'),backgroundPage('desk','','astra'),backgroundPage('project','one'),backgroundPage('project','two'),backgroundPage('reports','one','sol'),backgroundPage('reports','one','astra'),backgroundPage('collab')];
     const source=path.join(root,'art.png');await writeFile(source,png);
     await Promise.all(ids.map(async(id,i)=>{await library.import(source,'local',id,id);await library.save({dim:i/20,blur:i},id);}));
     const restarted=new BackgroundLibrary(root);for(const [i,id] of ids.entries()){const p=await restarted.get(id);assert.equal(p.dim,i/20);assert.equal(p.blur,i);assert.equal(p.media?.name,id);}
@@ -94,6 +128,6 @@ test('display matte preserves enclosed white clothing, colored edges and origina
 });
 test('pages rank in the sidebar reading order, so turning follows it',()=>{
   const rank=(page:string)=>pageRank(page,['a','b'],['p','q']);
-  const order=['home','desk:a','desk:b','project:p','report:p:a','project:q','lounge','roundtable'].map(rank);
+  const order=['home','desk:a','desk:b','project:p','report:p:a','project:q','collab','lounge','roundtable'].map(rank);
   assert.deepEqual(order,order.toSorted((x,y)=>x-y));assert.equal(new Set(order).size,order.length);
 });

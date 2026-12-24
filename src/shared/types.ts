@@ -321,6 +321,11 @@ export interface Session {
   effort?: string;
   /** Desk plan mode: new turns plan first and wait for approval (Claude, Codex, DSH). */
   planMode?: boolean;
+  /** Other executors this desk topic's main agent may send subagents to (总指挥 mode); its own executor is always allowed. */
+  subagentExecutors?: ProviderId[];
+  /** A 合作 topic: its main agent only coordinates (talks with the user, dispatches subagents, relays results) at the
+   *  lowest thinking level; subagents keep the executor's usual model and thinking level. */
+  coordinator?: boolean;
   /** The user's context limit (never above the model window) and automatic compaction point, in percent. */
   contextLimit?: number; contextPercent?: number;
 }

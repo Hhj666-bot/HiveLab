@@ -2,6 +2,7 @@ import type {Store} from './store';
 import type {Decision, FlowOperation, Integration, Plan, ProjectFlow, Review, Round, Submission, Task} from '../shared/project-flow';
 import type {RoomMessage, Run, Session} from '../shared/types';
 import type {TaskContext} from '../shared/task-context';
+import {sessionMemberId} from './project-flow-recovery';
 
 const nextActions: Record<Task['status'], string> = {
   pending: '等待依赖完成及轮次启动', ready: '等待派发', queued: '等待执行端接收', running: '等待成员提交成果',
@@ -24,9 +25,9 @@ export function projectTaskContext(store: Pick<Store,'get'|'list'>, task: Task):
   const receipts = operations.flatMap(op => [...new Set([op.runId, op.correctionRunId].filter((id): id is string => Boolean(id)))].flatMap(id => {
     const run = store.get<Run>('runs', id);
     if (!run || run.flowOperationId !== op.id || run.projectId !== task.projectId || run.sessionId !== op.sessionId) return [];
-    const session = store.get<Session>('sessions', run.sessionId);
-    return [{runId:id, operationId:op.id, sessionId:run.sessionId, memberId:session?.memberId, createdAt:run.createdAt, status:run.status, delivery:run.delivery, nativeTurnId:run.nativeTurnId,
-      current:task.sessionId === run.sessionId && session?.memberId === task.memberId && task.planId === flow?.activePlanId}];
+    const session = store.get<Session>('sessions', run.sessionId), memberId = session && sessionMemberId(session);
+    return [{runId:id, operationId:op.id, sessionId:run.sessionId, memberId, createdAt:run.createdAt, status:run.status, delivery:run.delivery, nativeTurnId:run.nativeTurnId,
+      current:task.sessionId === run.sessionId && memberId === task.memberId && task.planId === flow?.activePlanId}];
   })).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
   const decisions = store.list<Decision>('flow_decisions').filter(d => d.projectId === task.projectId && d.flowId === task.flowId &&
     (d.taskId === task.id || d.eligibleTaskIds.includes(task.id) || d.answer?.taskIds.includes(task.id) || !d.taskId && d.roundId === task.roundId))

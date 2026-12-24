@@ -1,6 +1,6 @@
 import {t} from './i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { CheckCheck, CircleHelp, GitMerge, Inbox, KeyRound, ListChecks, MessageCircleQuestion, ShieldCheck, Split, X } from 'lucide-react';
+import { Bell, CheckCheck, CircleHelp, GitMerge, Inbox, KeyRound, ListChecks, MessageCircleQuestion, ShieldCheck, Split, X } from 'lucide-react';
 import { ATTENTION_KINDS, type AttentionItem, type AttentionSummary } from '../shared/attention';
 import { Avatar, useTeam } from './members';
 import { dateTime, time, errorText } from './ui';
@@ -30,8 +30,9 @@ export function attentionLine(summary?: AttentionSummary) {
   return kindsIn(summary).map(kind => t("{0} 项{1}", summary.items.filter(item => item.kind === kind).length, kindOf(kind).label)).join(' · ');
 }
 
-/** Floating bubble in the bottom-right corner showing attention count. */
-export function AttentionBubble({ summary, onOpen, onIgnore, page = 'home' }: { summary?: AttentionSummary; onOpen: (item: AttentionItem) => void; onIgnore?: (item: AttentionItem) => Promise<unknown>; page?: string }) {
+/** Everything waiting on the user. In the workspace toolbar it is a bell with a count badge whose list drops down;
+ *  elsewhere it is the floating bubble in the bottom-right corner. */
+export function AttentionBubble({ summary, onOpen, onIgnore, page = 'home', inToolbar = false }: { summary?: AttentionSummary; onOpen: (item: AttentionItem) => void; onIgnore?: (item: AttentionItem) => Promise<unknown>; page?: string; inToolbar?: boolean }) {
   const appearance=useChatAppearance(page);
   const material={style:{...appearance.style,'--m':appearance.memberColor} as CSSProperties,'data-member-color':chatColorMode(appearance.preferences.input)==='member'};
   const [open, setOpen] = useState(false);
@@ -46,9 +47,9 @@ export function AttentionBubble({ summary, onOpen, onIgnore, page = 'home' }: { 
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
   }, [open]);
   async function ignore(item: AttentionItem) { if (!onIgnore || ignoring) return; setIgnoring(item.id); setError(''); try { await onIgnore(item); } catch (e) { setError(errorText(e)); } finally { setIgnoring(''); } }
-  return <>
-    <button type="button" ref={button} {...material} title={attentionLine(summary)} aria-label={t("消息")} className={`attention-bubble ${total ? 'has-items' : ''} ${open ? 'open' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      <span className="attention-bubble-number">{total}</span>
+  const body = <>
+    <button type="button" ref={button} {...(inToolbar ? {} : material)} title={attentionLine(summary)} aria-label={t("消息")} className={`attention-bubble ${inToolbar ? 'in-toolbar' : ''} ${total ? 'has-items' : ''} ${open ? 'open' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      {inToolbar ? <><Bell size={15} aria-hidden="true" />{total > 0 && <span className="attention-badge" key={total} aria-hidden="true">{total}</span>}</> : <span className="attention-bubble-number">{total}</span>}
     </button>
     {open && <div ref={panel} {...material} className="attention-bubble-panel" role="dialog" aria-label={t("待你处理")}>
       <div className="attention-panel-head"><strong>{t("待你处理")}</strong><small>{total ? t("共 {0} 项，点一项就去对应的地方", total) : ''}</small>
@@ -61,6 +62,7 @@ export function AttentionBubble({ summary, onOpen, onIgnore, page = 'home' }: { 
       {error && <p role="alert" className="inline-notice error">{error}</p>}
     </div>}
   </>;
+  return inToolbar ? <div className="attention-toolbar">{body}</div> : body;
 }
 
 /** The fixed entry: everything that waits on the user, each with the one place to go next. Opening an item only navigates. */

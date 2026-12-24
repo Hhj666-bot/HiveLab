@@ -68,3 +68,26 @@ test('startup distinguishes committed but unsubmitted, unconfirmed delivery and 
     }finally{await controller?.close();store.close();rmSync(root,{recursive:true,force:true});}
   }
 });
+
+test('a built-in member task result is accepted: its session stores no memberId, the provider id is the member',async()=>{
+  const root=mkdtempSync(path.join(process.env.TEMP!,'flow-builtin-')),store=new Store(root);let controller:ProjectFlowController|undefined;
+  try{const {task,op,run,session}=seed(store);
+    // Engine.createSession leaves memberId out when a built-in member's id equals its provider (here Gptia/codex).
+    const builtin:Session={...session};delete builtin.memberId;store.put('sessions',session.id,builtin);
+    store.put('flow_tasks',task.id,{...task,memberId:'codex',status:'running'});
+    store.put('project_flows','flow',{...store.get<ProjectFlow>('project_flows','flow')!,memberIds:['lead','codex','reviewer']});
+    assert.equal(flowRunMatches(store,op,run),true);assert.equal(finishedFlowReply(store,op)?.text,'完整的实际回复');
+    const receipt=projectTaskContext(store,store.get<Task>('flow_tasks',task.id)!).receipts[0];assert.equal(receipt.memberId,'codex');assert.equal(receipt.current,true);
+    const host:FlowHost={alive:()=>false,changed(){},maxParallel:()=>2,available:()=>true,quotaAllows:()=>true,session(){throw Error('unexpected session');},async run(){throw Error('unexpected model request');},async stop(){}};
+    controller=new ProjectFlowController(store,host);
+    assert.equal(store.get<FlowOperation>('flow_operations',op.id)?.recovery,'completed','a finished result is recoverable, not treated as foreign');
+    // The live path: a result arriving for the running operation must not pause the flow as "task or plan changed".
+    const valid=(id:string)=>(controller as unknown as {validOperation(op:FlowOperation,runId:string):boolean}).validOperation(store.get<FlowOperation>('flow_operations',id)!,run.id);
+    store.put('flow_operations',op.id,{...op,state:'running',recovery:undefined});store.put('flow_tasks',task.id,{...store.get<Task>('flow_tasks',task.id)!,status:'running'});
+    assert.equal(valid(op.id),true);assert.equal(store.get<FlowOperation>('flow_operations',op.id)?.state,'running');
+    // Another member's task still rejects the result.
+    store.put('flow_tasks',task.id,{...store.get<Task>('flow_tasks',task.id)!,memberId:'worker'});
+    assert.equal(flowRunMatches(store,op,run),false);assert.equal(valid(op.id),false);
+    assert.match(store.get<FlowOperation>('flow_operations',op.id)?.error??'',/任务或方案已改变/);
+  }finally{await controller?.close();store.close();rmSync(root,{recursive:true,force:true});}
+});

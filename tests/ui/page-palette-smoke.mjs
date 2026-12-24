@@ -14,7 +14,7 @@ try{
  await page.exposeFunction('fixtureContrastFrame',async()=>blocked?null:{dataUrl:'data:image/png;base64,'+(await page.screenshot()).toString('base64')});
  await page.addInitScript(()=>{localStorage.setItem('hivelab.appearance.adaptive-text','true');localStorage.setItem('hivelab.appearance.adaptive-text.dwell-seconds','3.5');localStorage.setItem('hivelab.appearance.adaptive-text.hold-seconds','12');localStorage.setItem('hivelab.chat-appearance',JSON.stringify({reply:{color:'theme',transparency:75},mine:{color:'theme',transparency:75},input:{color:'theme',transparency:85}}));});
  const url=server.resolvedUrls.local[0]+'tests/ui/room-preview-fixture.html?sidebar&glass&palettes';await page.goto(url);await page.waitForFunction(()=>typeof window.fixtureVisit==='function');
- const selectors=['.sidebar p','.topic-picker select','.topic-more svg','.workspace-icon-actions>button:first-child svg','.composer textarea'];
+ const selectors=['.sidebar p','.topic-picker :is(select,.desk-topic-trigger)','.topic-more svg','.workspace-icon-actions>button:first-child svg','.composer textarea'];
  const staying=['.sidebar p','.workspace-icon-actions>button:first-child svg'];
  const snapshot=async()=>page.evaluate(selectors=>selectors.map(selector=>{const node=document.querySelector(selector);return {selector,color:getComputedStyle(node).color,tone:node.closest('[data-adaptive-tone]')?.dataset.adaptiveTone};}),selectors);
  const destinations=[{desk:false,theme:'dark',tone:'light'},{desk:true,theme:'dark',tone:'dark'},{desk:false,theme:'light',tone:'dark'},{desk:true,theme:'light',tone:'dark'}],expected=[];

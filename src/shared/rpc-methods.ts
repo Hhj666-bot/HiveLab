@@ -4,6 +4,7 @@ import { PROJECT_FLOW_METHODS } from './project-flow';
 import { PROJECT_TREE_METHODS } from './project-tree';
 import { WORKSPACE_METHODS } from './workspace-files';
 import { DESK_FILE_METHODS } from './desk-files';
+import { GIT_METHODS } from './workspace-git';
 
 /** Every request the workbench window may send. The main process rejects any other name. */
 export const RENDERER_METHODS: readonly string[] = [
@@ -14,6 +15,8 @@ export const RENDERER_METHODS: readonly string[] = [
   'link.menu',
   'browser.open','browser.state','browser.bounds','browser.hide','browser.back','browser.forward','browser.reload','browser.stop',
   ...WORKSPACE_METHODS,
+  ...GIT_METHODS,
+  'aside.ask','aside.stop',
   ...DESK_FILE_METHODS,
   'snapshot',
   'covenant.read',
@@ -59,6 +62,7 @@ export const RENDERER_METHODS: readonly string[] = [
   'startup.import',
   'startup.saveScene',
   'background.save',
+  'background.apply',
   'background.import',
   'background.wallpaper',
   'backend.restart',
@@ -96,7 +100,11 @@ export const RENDERER_METHODS: readonly string[] = [
   'file.copy',
   'file.outputs',
   'subagent.stop',
+  'subagent.reply',
   'session.planMode',
+  'session.subagentExecutors',
+  'collab.start',
+  'collab.open',
   'plan.execute',
   'plan.revise',
   'context.config',

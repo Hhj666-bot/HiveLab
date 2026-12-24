@@ -56,6 +56,12 @@
 .home-setup { position: relative; z-index: 3; max-height: 35vh; overflow: auto; }
 .modal.home-background-modal { width: min(700px,100%); }
 .background-settings { display: flex; flex-direction: column; gap: 14px; }
+.wallpaper-options { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.wallpaper-options:empty { display:none; }
+.wallpaper-options .apply-all-check { margin-left:auto; }
+.wallpaper-options input { accent-color:var(--focus); }
+.wallpaper-preset img { width:84px; height:48px; object-fit:cover; border-radius:6px; }
+.wallpaper-preset[aria-pressed=true] { outline:2px solid var(--focus); outline-offset:2px; }
 .background-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .background-controls { display: grid; grid-template-columns: 1fr 1fr 120px; gap: 14px; }
 .background-controls input[type=range] { accent-color: var(--focus); }

@@ -12,6 +12,21 @@ import { FlowError, type FlowArtifact, type FileChange, type VersionRef } from '
 
 export type Manifest=Record<string,string>;
 const hash=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex');
+/**
+ * Give a git copy one local commit holding exactly the copied files. Without it the copy has no HEAD:
+ * run checkpoints (`git rev-parse HEAD`) failed every execution task, and members saw every file as newly staged.
+ * Plumbing commands with a fixed identity run no hooks, need no user git identity and never sign.
+ */
+async function baselineCommit(root:string){
+  const exec=promisify(execFile),options={windowsHide:true,maxBuffer:16*1024*1024,timeout:120000};
+  await exec('git',['init','--quiet','--template=',root],options);
+  await fs.mkdir(path.join(root,'.git','info'),{recursive:true});await fs.writeFile(path.join(root,'.git','info','exclude'),'/.hivelab/\n');
+  await exec('git',['-C',root,'add','-f','--','.'],options);
+  const tree=(await exec('git',['-C',root,'write-tree'],options)).stdout.trim();
+  const identity={GIT_AUTHOR_NAME:'HiveLab',GIT_AUTHOR_EMAIL:'hivelab@localhost',GIT_COMMITTER_NAME:'HiveLab',GIT_COMMITTER_EMAIL:'hivelab@localhost'};
+  const commit=(await exec('git',['-C',root,'commit-tree','--no-gpg-sign','-m','HiveLab copy baseline',tree],{...options,env:{...process.env,...identity}})).stdout.trim();
+  await exec('git',['-C',root,'update-ref','HEAD',commit],options);
+}
 export class FlowArtifacts {
   constructor(private store:Store){}
   get(id:string){const item=this.store.get<FlowArtifact>('flow_artifacts',id);if(!item||item.status!=='ready')throw new FlowError('STALE_VERSION','成果副本尚未准备好或已清理。');const expected=path.join(this.store.dataDirectory,'workspaces','flow-'+id);if(!/^[0-9a-f-]{36}$/i.test(id)||path.resolve(item.root).toLowerCase()!==path.resolve(expected).toLowerCase())throw new FlowError('UNSAFE_ARTIFACT','无法核对成果副本归属。');resolveSafePath(path.join(this.store.dataDirectory,'workspaces'),'flow-'+id);return item;}
@@ -37,9 +52,7 @@ export class FlowArtifacts {
       const version=await workspaceFingerprint(source);if(expected&&version!==expected)throw new FlowError('STALE_VERSION','复制前成果版本已改变。');
       for(const file of await workspaceFiles(source)){const target=resolveSafePath(root,file.relativePath);await fs.mkdir(path.dirname(target),{recursive:true});resolveSafePath(root,file.relativePath);await fs.copyFile(resolveSafePath(source,file.relativePath),target);}
       // Preserve tracked ignored files, while subsequent build output follows the source ignore rules.
-      if(await fs.stat(path.join(source,'.git')).then(()=>true,()=>false)){
-        const exec=promisify(execFile);await exec('git',['init','--quiet','--template=',root],{windowsHide:true});await exec('git',['-C',root,'add','-f','--','.'],{windowsHide:true,maxBuffer:16*1024*1024});
-      }
+      if(await fs.stat(path.join(source,'.git')).then(()=>true,()=>false))await baselineCommit(root);
       if(await workspaceFingerprint(source)!==version||await workspaceFingerprint(root)!==version)throw new FlowError('STALE_VERSION','复制期间成果版本改变，未使用这个副本。');
       const baseline=baseArtifactId?await this.manifest(this.get(baseArtifactId).root):await this.manifest(root);
       await fs.mkdir(path.join(root,'.hivelab'),{recursive:true});

@@ -19,8 +19,8 @@
 :root[data-liquid-glass=true] .room-topic-bar .topic-picker select{background-color:transparent;color:var(--ink)}
 /* Topic and search fields share an unoutlined resting state. The complete
    active field uses the member accent, or a neutral day/night outline. */
-:root[data-liquid-glass=true] :is(.topic-picker select,.conversation-search>form),:root[data-liquid-glass=true] .file-preview-workspace :is(.topic-picker select,.conversation-search>form){border:1px solid transparent;outline:0;box-shadow:none;background-color:rgb(255 255 255 / 3%);backdrop-filter:var(--liquid-refraction,var(--glass-refraction-default)) var(--navigation-filter)}
-:root[data-liquid-glass=true] :is(.topic-picker select:focus,.topic-picker select:open,.conversation-search>form:focus-within),:root[data-liquid-glass=true] .file-preview-workspace :is(.topic-picker select:focus,.topic-picker select:open,.conversation-search>form:focus-within){border-color:color-mix(in srgb,currentColor 26%,transparent);outline:0;box-shadow:none}
+:root[data-liquid-glass=true] :is(.topic-picker select,.desk-topic-trigger,.conversation-search>form),:root[data-liquid-glass=true] .file-preview-workspace :is(.topic-picker select,.desk-topic-trigger,.conversation-search>form){border:1px solid transparent;outline:0;box-shadow:none;background-color:rgb(255 255 255 / 3%);backdrop-filter:var(--liquid-refraction,var(--glass-refraction-default)) var(--navigation-filter)}
+:root[data-liquid-glass=true] :is(.topic-picker select:focus,.topic-picker select:open,.desk-topic-trigger:focus,.desk-topic-trigger[aria-expanded="true"],.conversation-search>form:focus-within),:root[data-liquid-glass=true] .file-preview-workspace :is(.topic-picker select:focus,.topic-picker select:open,.desk-topic-trigger:focus,.desk-topic-trigger[aria-expanded="true"],.conversation-search>form:focus-within){border-color:color-mix(in srgb,currentColor 26%,transparent);outline:0;box-shadow:none}
 :root[data-liquid-glass=true] .conversation-search :is(input,select,button):focus{outline:0;box-shadow:none}
 :root[data-liquid-glass=true] select::picker(select){background:transparent;backdrop-filter:var(--liquid-finish);border-color:var(--glass-rim)}
 :root[data-liquid-glass=true] .explorer-root select{background:transparent;box-shadow:none;color:inherit}
@@ -198,7 +198,7 @@ html:root[data-liquid-glass=true] .project-review-level select::picker(select),h
 
 :root[data-liquid-glass=true] .button.primary:hover:not(:disabled){background:var(--brand-primary-hover)}
 :root[data-liquid-glass=true] .button.primary:active:not(:disabled){background:var(--brand-primary-pressed)}
-:root[data-liquid-glass=true] :is(.topic-picker select,.conversation-search select,.conversation-search button):focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
+:root[data-liquid-glass=true] :is(.topic-picker select,.desk-topic-trigger,.conversation-search select,.conversation-search button):focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
 
 :root[data-liquid-glass=true] .file-preview-workspace .conversation-search>form{border-color:color-mix(in srgb,currentColor 16%,transparent)}
 :root[data-liquid-glass=true] .file-preview-workspace .conversation-search>form:focus-within{border-color:color-mix(in srgb,currentColor 26%,transparent)}

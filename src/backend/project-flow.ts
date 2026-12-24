@@ -30,7 +30,7 @@ import { criterionText } from "../shared/project-flow";
 import { parseCompletionCriteria } from "../shared/project-flow-protocol";
 import { roundActivityMaterial } from "./project-flow-activity";
 import { reviewLevel, roundReviewLevel, roundLead, QUOTA_STAGE_LABELS, type ReviewLevel, type ManualRedo, type ReviewFinding, type UserChangeRequest, type DisputeRuling, type QuotaWait, type NextRoundRecommendation, type RequestedRoundCheck } from "../shared/project-flow";
-import { finishedFlowReply, operationNotDelivered, flowRunMatches } from "./project-flow-recovery";
+import { finishedFlowReply, operationNotDelivered, flowRunMatches, sessionMemberId } from "./project-flow-recovery";
 import { JointReviews } from "./joint-review";
 import { JOINT_READS, JOINT_WRITES, type JointSlot } from "../shared/joint-review";
 import { SingleFlightPump } from "./pump";
@@ -2468,8 +2468,9 @@ export class ProjectFlowController {
                     await this.peerReviewRound(round, integration, roundTasks);
                   else if (
                     check?.sessionId &&
-                    this.need<Session>("sessions", check.sessionId).memberId ===
-                      lead
+                    sessionMemberId(
+                      this.need<Session>("sessions", check.sessionId),
+                    ) === lead
                   )
                     await this.reportIntegratedRound(
                       round,

@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {Markdown} from '../../src/renderer/Markdown';
-import {BrowserSidebar} from '../../src/renderer/browser-sidebar';
+import {DockSync,ToolDock,ToolDockProvider,useToolDock} from '../../src/renderer/tool-dock';
+import {SubagentPanelProvider} from '../../src/renderer/subagent-panel';
 import type {BrowserSidebarState} from '../../src/shared/web-links';
 import type {PushEvent} from '../../src/shared/types';
 import '../../src/renderer/styles.css';
@@ -11,7 +12,7 @@ const emitBrowser=()=>{for(const listener of listeners)listener({type:'browser-s
 (window as any).hivelab={invoke:async(method:string,params:unknown)=>{
   calls.push({method,params});
   if(method==='browser.open'&&(window as any).failNextLink){(window as any).failNextLink=false;throw Error('网页暂时不可用');}
-  if(method==='browser.open'){browser={...browser,shown:true,url:(params as {url:string}).url,title:'测试网页'};emitBrowser();return browser;}
+  if(method==='browser.open'){browser={...browser,shown:true,url:(params as {url:string}).url,title:'测试网页',opened:(browser.opened??0)+1};emitBrowser();return browser;}
   if(method==='browser.state')return browser;
   if(method==='browser.hide'){browser={...browser,shown:false};emitBrowser();return browser;}
   if(method==='file.preview')return {name:'README.md',kind:'markdown',content:'# 本地文件预览\n\n仍在应用内阅读。'};
@@ -22,4 +23,6 @@ const text=`The prompt contains sensitive words that violate Google's [Generativ
 [工作文件](./README.md) · [脚本链接](javascript:alert(1)) · [程序文件](file:///C:/Windows/notepad.exe) · [数据链接](data:text/html,hello)
 
 <script>window.markdownExecuted=true</script>`;
-createRoot(document.getElementById('root')!).render(<main style={{height:'100%',display:'flex',minWidth:0}}><div style={{flex:1,minWidth:0,padding:24}}><Markdown text={text} sessionId="link-test-session"/></div><BrowserSidebar/></main>);
+/** The tool sidebar as the workspace mounts it, without the drawer spring. */
+function DockHost(){const dock=useToolDock()!;return <><DockSync/>{dock.shown&&<aside className="file-preview-panel tool-dock" aria-label="工具栏" style={{width:520,display:'flex',flexDirection:'column'}}><ToolDock files={null} maximized={false} onMaximize={()=>{}} dragging={false}/></aside>}</>;}
+createRoot(document.getElementById('root')!).render(<SubagentPanelProvider><ToolDockProvider><main style={{height:'100%',display:'flex',minWidth:0}}><div style={{flex:1,minWidth:0,padding:24}}><Markdown text={text} sessionId="link-test-session"/></div><DockHost/></main></ToolDockProvider></SubagentPanelProvider>);
